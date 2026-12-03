@@ -16,13 +16,13 @@ const SERIES = [
 
 const money = (v: number | null | undefined) => (v == null ? "—" : `$${v.toFixed(2)}`);
 
-function TipContent({ active, payload, label }: TooltipContentProps<ValueType, NameType>) {
+const tipContent = (prefix: string) => function TipContent({ active, payload, label }: TooltipContentProps<ValueType, NameType>) {
   if (!active || !payload?.length) return null;
   const p = payload[0]!.payload as TrendPoint;
   const margin = p.revenue != null && p.cost != null ? p.revenue - p.cost : null;
   return (
     <div className="rounded-md border border-border bg-surface px-3 py-2 text-xs shadow-md">
-      <p className="mb-1 font-medium">Week of {label}</p>
+      <p className="mb-1 font-medium">{prefix}{label}</p>
       {SERIES.map((s) => (
         <p key={s.key} className="flex items-center gap-2">
           <span className="inline-block h-0.5 w-3" style={{ background: s.color }} aria-hidden />
@@ -35,7 +35,7 @@ function TipContent({ active, payload, label }: TooltipContentProps<ValueType, N
       </p>
     </div>
   );
-}
+};
 
 /** Label the last point of each series with its name and value. */
 function EndLabel({ x, y, index, value, count, name, dy }: { x?: number; y?: number; index?: number; value?: number; count: number; name: string; dy: number }) {
@@ -47,7 +47,8 @@ function EndLabel({ x, y, index, value, count, name, dy }: { x?: number; y?: num
   );
 }
 
-export function TrendChart({ data }: { data: TrendPoint[] }) {
+/** `tooltipPrefix` reads before each point's label in the tooltip ("Week of ", or "" for months). */
+export function TrendChart({ data, tooltipPrefix = "Week of " }: { data: TrendPoint[]; tooltipPrefix?: string }) {
   const last = data.at(-1);
   // Keep the two end labels apart: the higher line's label goes up, the lower one's down.
   const revUp = (last?.revenue ?? 0) >= (last?.cost ?? 0);
@@ -58,7 +59,7 @@ export function TrendChart({ data }: { data: TrendPoint[] }) {
           <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="0" />
           <XAxis dataKey="label" tickLine={false} axisLine={{ stroke: "var(--color-border)" }} tick={{ fontSize: 11, fill: "var(--color-muted)" }} interval="preserveStartEnd" minTickGap={24} />
           <YAxis tickLine={false} axisLine={false} width={48} tick={{ fontSize: 11, fill: "var(--color-muted)" }} tickFormatter={(v: number) => `$${v.toFixed(2)}`} domain={["auto", "auto"]} />
-          <Tooltip content={TipContent} cursor={{ stroke: "var(--color-muted)", strokeWidth: 1 }} />
+          <Tooltip content={tipContent(tooltipPrefix)} cursor={{ stroke: "var(--color-muted)", strokeWidth: 1 }} />
           <Legend verticalAlign="top" align="left" height={28} iconType="plainline" wrapperStyle={{ fontSize: 12, color: "var(--color-text)" }} />
           {SERIES.map((s) => (
             <Line

@@ -16,6 +16,7 @@ import { withOrg } from "@/db/client";
 import { costModels, organizations } from "@/db/schema";
 import { systemDb, systemSql } from "@/db/system";
 import { DEFAULT_COST_MODEL } from "@/metrics/cost-model";
+import { runHealthCheck } from "@/ingest/health";
 import { rebuildFacts } from "@/metrics/facts";
 import { generateDemo, summarize, type DemoDataset, type DemoOptions } from "./generate";
 
@@ -125,7 +126,9 @@ export async function seedDemo(ds: DemoDataset, opts: { slug?: string } = {}) {
   });
 
   const facts = await withOrg({ orgId }, (tx) => rebuildFacts(tx, orgId));
-  return { orgId, facts };
+  // The demo's Data Health page shows the planted data problems (story 10), as a customer's would after an import.
+  const health = await withOrg({ orgId }, (tx) => runHealthCheck(tx, orgId, { today: ds.end.toISOString().slice(0, 10) }));
+  return { orgId, facts, health: health.score };
 }
 
 function parseArgs(argv: string[]): DemoOptions {
@@ -145,7 +148,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const ds = generateDemo(parseArgs(process.argv.slice(2)));
     console.log("Generated", summarize(ds));
     const r = await seedDemo(ds);
-    console.log(`Seeded demo organisation ${r.orgId}; built ${r.facts.loads} fact rows in ${r.facts.ms} ms. Total ${((Date.now() - t0) / 1000).toFixed(1)} s.`);
+    console.log(`Seeded demo organisation ${r.orgId}; built ${r.facts.loads} fact rows in ${r.facts.ms} ms; data health ${r.health}/100. Total ${((Date.now() - t0) / 1000).toFixed(1)} s.`);
     process.exit(0);
   })().catch((e) => {
     console.error(e);

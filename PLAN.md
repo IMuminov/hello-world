@@ -201,6 +201,7 @@ Connects and imports data, and shows the customer what state it is in.
 - **Connections** page: a catalogue of supported systems by category (dispatch/TMS, ELD, fuel card, accounting), a guided set-up for each, and the status, last sync, records received and errors of every connection. Each connection can be set up by the customer or by Deep Cluster on their behalf (section 8.3).
 - **Data Health Check**: completeness by field, duplicates, impossible values (negative miles, deliveries before pickups, 5,000-mile loads), unmatched records (fuel purchase for an unknown truck), date coverage. Produces a 0–100 score and a list of fixes.
 - Every imported row keeps a link to its source file and row number.
+- **Data Health score (as built):** each finding costs up to 15 points if serious, 6 if a warning and 1 if a note, scaled by the share of rows affected (`cap × min(1, 0.25 + 10 × share)`), so a problem in 10% of rows costs the full amount and a single bad row a quarter of it. Tips about data the customer has not connected (fuel, ELD, maintenance) cost nothing. The check runs after every import and is stored in `data_quality_runs`.
 
 ### 5.2 Overview (MVP)
 
@@ -229,6 +230,29 @@ Answers the question the business plan itself raised: *which cities should the t
 - **Destination value** ("what happens after we deliver there"): from the carrier's own history, for each destination market, the average wait until the next load, the average empty miles to the next pickup, and the average rate on the outbound load. This turns a single-load decision into a round-trip decision.
 - **Network map:** markets as nodes, lanes as flows coloured by margin; highlights "trap" markets where trucks deliver well-paid loads and then sit or leave empty.
 - **Load evaluator** (simple first version): enter origin, destination, rate and miles; get expected margin per mile and per day including the expected reposition from the destination, compared with the carrier's own history on that lane.
+
+**As built (M3).**
+- **Views.** The explorer has a sixth view, **dispatcher**, because story 8 (deadhead by dispatcher) needs one. Loads remain the list from M1. Tables are server-rendered with sort links, a search and minimum-loads filter, a fleet total row and CSV export (audited); TanStack Table was not needed.
+- **Flags.** Each row carries plain-language flags so problems are visible without knowing what to look for:
+  - Lanes: profitable per load but losing money round trip, or falling more than 30¢/mi round trip.
+  - Customers: paying more than 5% below other customers on the same lanes, or paying more than 10 days past terms.
+  - Trucks, drivers and dispatchers: empty miles above 1.35× the fleet with at least 10 loads.
+  - Any non-lane group: losing money.
+- **Round-trip margin.** Each load's `truck_days` are split at pickup:
+  - Days before pickup, with the empty miles and their share of fixed cost, are the *reposition in* cost.
+  - Days from pickup to delivery are `run_days`.
+  - The same truck's next load's reposition in cost becomes this load's *reposition out*.
+  - Round-trip margin = net margin + reposition in − reposition out.
+  - Per mile it is divided by loaded miles plus the next empty miles; per day, by run days plus days to the next load.
+  - A truck's last load in the data uses the destination market's average, or the fleet's when there is none, and is counted as estimated.
+  - Fleet totals are unchanged apart from the first and last load of each truck.
+- **Trap market.** A destination is a trap when its reposition cost per delivery is at least 1.5× the fleet's (minimum 10 deliveries). The extra cost is the difference × deliveries. On the demo, exactly MIA and DEN qualify.
+- **Load evaluator.**
+  - Uses the last 90 days: the fleet's variable cost per mile, the cost model's fixed cost per truck-day, and miles per day from the lane (or the fleet).
+  - Takes the destination's average cost after delivery, falling back to the fleet's below 5 deliveries.
+  - Its verdict compares round-trip margin per truck-day with the fleet's; within $15 or 15% counts as similar.
+- **Network map.** A server-rendered SVG (Albers USA projection) rather than MapLibre: see docs/decisions/0001-network-map-svg.md.
+- **Cost model.** Settings → Cost model saves a new cost model and rebuilds the organisation's facts in the request, so every page changes at once (about 10 s for the 150-truck demo). Only admins and owners can edit; changes are audited with the fields that changed.
 
 ### 5.5 Insight Engine and Weekly Briefing (MVP)
 
@@ -413,6 +437,14 @@ Sources ──► raw_records ──► validate + map ──► canonical table
 4. Commit. Show counts of created, updated, skipped and rejected rows, with a downloadable error file.
 5. Save the mapping under a source name ("McLeod load export") for reuse.
 
+As built (M2, `src/ingest/`):
+- **Formats:** CSV, TSV and text with the delimiter detected; UTF-8 with a Windows-1252 fallback; .xlsx (the sheet with the most rows). Old .xls is refused with a message to save as .xlsx. Up to 25 MB and 250,000 rows. The header row is found among the first 20 rows, so report titles above it are skipped.
+- **Values:** amounts with currency signs, thousands separators and accounting negatives; dates in month-first, day-first or ISO order, detected per column and changeable in the mapping; named months and Excel serial dates. Times without an offset are read in the organisation's time zone, and the repeated autumn hour resolves to its first occurrence.
+- **Mapping:** header synonyms first; the language model (the fast model, structured output) only fills fields the heuristics left unmapped, and is skipped when no API key is set. A saved mapping is proposed automatically when the file has every column it uses.
+- **Pipeline:** upload stages every row in `raw_records` and the batch is `uploaded`; preview runs the full transformation and matching as a dry run (`mapped`); commit upserts on (org, source, external ID), where source is `file:` plus the source name and the external ID is the load number for loads and the transaction ID (or a hash of the row) for fuel. Re-importing the same file creates and updates nothing. Rows repeated inside a file are skipped and reported. Rejected rows, skipped rows and warnings download as a CSV with the original columns.
+- **Matching:** stored decisions in `entity_links` first, then VIN, exact reference, then normalised reference ("TRK0214" = "Unit 214" = "214"; "ACME FOODS INC" = "Acme Foods") when it gives exactly one match. Load files create the trucks, drivers and customers they name; fuel files never create trucks, and an unknown unit waits on the Data Health page until a user links it, which is remembered for the next import.
+- **Not yet:** imports run inside the request rather than in the background worker (the demo's 38,000-row load file takes about 10 seconds end to end); the original file is not kept in object storage, only its rows in `raw_records`; trailers are matched but not imported from their own file.
+
 Ship ready-made mapping templates for the common TMS exports as real sample files are collected from customers.
 
 ### 8.3 Flexible integration
@@ -460,7 +492,7 @@ Carriers nationwide use dozens of dispatch systems, ELDs, fuel cards and account
 - Every KPI in section 6 is defined once as a named metric with: SQL expression over the fact tables, allowed dimensions (time grain, truck, driver, customer, lane, market, dispatcher, equipment type), allowed filters, unit and display format, and a plain-language description.
 - Dashboards, detectors and the copilot all call the same function: `queryMetrics({ metrics, dimensions, filters, dateRange, compareTo, orderBy, limit, minLoads })` (src/metrics/query.ts), with `queryMetric` as the single-metric shorthand. Time grain is a dimension (`day`, `week`, `month`, `quarter`).
 - Base metrics are SQL aggregates over `fact_load`; ratio metrics (per mile, per day, percentages) are computed from the aggregated base metrics, never by averaging per-load ratios.
-- How each cost is derived and when it counts as actual is documented at the top of src/metrics/facts.ts.
+- How each cost is derived and when it counts as actual is documented at the top of src/metrics/facts.ts, as are the repositioning columns behind round-trip margin (section 5.4, as built).
 - Metric definitions live in version-controlled files so the owner, who works in SQL, can read and change them.
 - Each metric has unit tests against the demo dataset with hand-checked expected values.
 
@@ -544,8 +576,8 @@ Chosen to be mainstream, quick to build with, and maintainable by a very small t
 | Language | TypeScript, strict mode | One language across front end, back end and jobs |
 | Web framework | Next.js (App Router), React | Server components for data-heavy pages |
 | UI | Tailwind CSS, shadcn/ui components | Accessible defaults, easy to restyle |
-| Charts and maps | Recharts (or similar) for charts; MapLibre for the network map | No paid map licence needed to start |
-| Tables | TanStack Table | Sorting, filtering, column control, CSV export |
+| Charts and maps | Recharts for charts; d3-geo and us-atlas for the network map, rendered as SVG on the server | No map tiles or licence; see docs/decisions/0001-network-map-svg.md |
+| Tables | Server-rendered tables with sort links (TanStack Table if client-side column control is needed) | Sorting, filtering, CSV export |
 | Database | PostgreSQL | Row-level security, materialised views, good analytics SQL |
 | ORM / migrations | Drizzle | SQL-first, so metric queries stay readable |
 | Validation | Zod | Shared schemas for forms, imports and AI tool inputs |

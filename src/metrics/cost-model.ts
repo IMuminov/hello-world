@@ -84,6 +84,30 @@ export const COST_MODEL_FIELDS: { key: keyof CostModel; label: string; unit: "ce
   { key: "costOfCapitalPercent", label: "Cost of money (annual)", unit: "percent", help: "Used to value slow payment.", group: "Finance" },
 ];
 
+export type CostModelUnit = (typeof COST_MODEL_FIELDS)[number]["unit"];
+const MONEY_UNITS = new Set<CostModelUnit>(["cents_per_mile", "cents_per_day", "cents", "cents_per_hour", "cents_per_gallon"]);
+
+/** How a cost-model value is shown and typed in the form: dollars for money, the plain number otherwise. */
+export function toFormValue(unit: CostModelUnit, v: number): string {
+  if (!MONEY_UNITS.has(unit)) return String(Math.round(v * 1000) / 1000);
+  const d = v / 100;
+  return unit === "cents_per_mile" ? d.toFixed(3).replace(/0$/, "") : d.toFixed(2);
+}
+
+/** Parse a form value back into the model's unit; null when it is not a number. */
+export function fromFormValue(unit: CostModelUnit, s: string): number | null {
+  const t = s.replace(/[$,\s]/g, "");
+  if (t === "") return null;
+  const n = Number(t);
+  if (!Number.isFinite(n)) return null;
+  return MONEY_UNITS.has(unit) ? Math.round(n * 100 * 1000) / 1000 : n;
+}
+
+export const UNIT_SUFFIX: Record<CostModelUnit, string> = {
+  cents_per_mile: "$ / mile", cents_per_day: "$ / truck-day", cents: "$", cents_per_hour: "$ / hour", cents_per_gallon: "$ / gallon",
+  mpg: "miles / gallon", percent: "%", hours: "hours", days: "days", gallons_per_hour: "gallons / hour",
+};
+
 export function fixedCentsPerDay(m: CostModel) {
   return m.truckPaymentCentsPerDay + m.insuranceCentsPerDay + m.permitsCentsPerDay + m.overheadCentsPerDay;
 }

@@ -15,7 +15,8 @@
  * - Truck-days: from the truck's previous delivery (or this pickup) to this delivery, capped by the cost model,
  *   at least 0.25. Waiting for a load and driving empty to it are charged to that load, the same way its empty
  *   miles are.
- * - Fuel: total miles ÷ the truck's MPG × the price the truck paid that month.
+ * - Fuel: total miles ÷ the truck's MPG × the price the truck paid that month. Only diesel purchases count (not
+ *   DEF, reefer fuel or other card items).
  *   MPG, in order of preference: ELD fuel used over the trailing three months; fuel purchases over the trailing
  *   three months; the cost-model default. Values outside the cost model's plausible range are ignored.
  *   Price: the truck's own purchases that month; the fleet's purchases that month; the cost-model default.
@@ -26,12 +27,18 @@
  *   spread over its loads that month by miles (tires are included in the records); otherwise cost-model rates.
  * - Fixed cost: cost-model fixed cost per truck-day × truck-days.
  * - Detention: per stop, hours beyond the customer's free time (cost-model default when not set) × its rate.
+ * - Repositioning (PLAN.md 5.4): the empty miles and waiting before a load's pickup are charged to that load above.
+ *   run_days is pickup to delivery; the rest of truck_days is the time before pickup. reposition_in_cents is what that
+ *   cost the load: variable cost × empty miles ÷ total miles, plus fixed cost × days before pickup ÷ truck-days.
+ *   next_* are the same truck's next load's empty miles, days before pickup and reposition_in_cents, so a load can be
+ *   judged by what delivering to its destination costs afterwards ("round-trip margin" in definitions.ts). When there
+ *   is no next load yet (end of the data, truck sold) they are the destination market's average (next_is_estimated).
  */
 import { sql } from "drizzle-orm";
 import type { Tx } from "@/db/client";
 import { costModels } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
-import { DEFAULT_COST_MODEL, fixedCentsPerDay, parseCostModel, type CostModel } from "./cost-model";
+import { costModelSchema, DEFAULT_COST_MODEL, fixedCentsPerDay, parseCostModel, type CostModel } from "./cost-model";
 
 export async function getCostModel(tx: Tx, orgId: string): Promise<CostModel> {
   const [row] = await tx
@@ -41,6 +48,23 @@ export async function getCostModel(tx: Tx, orgId: string): Promise<CostModel> {
     .orderBy(desc(costModels.effectiveFrom), desc(costModels.createdAt))
     .limit(1);
   return row ? parseCostModel(row.params) : DEFAULT_COST_MODEL;
+}
+
+/**
+ * Save a new cost model and rebuild the facts with it in the same transaction, so every margin (explorer, lanes,
+ * Overview, insights) moves together or not at all. The latest model applies to all loads; effective-dated models
+ * are not yet used (see docs/STATUS.md).
+ */
+export async function saveCostModel(tx: Tx, orgId: string, model: CostModel, createdBy: string | null) {
+  const parsed = costModelSchema.parse(model);
+  await tx.insert(costModels).values({ orgId, effectiveFrom: new Date().toISOString().slice(0, 10), params: parsed, createdBy });
+  return rebuildFacts(tx, orgId, parsed);
+}
+
+/** The organisation's cost model changes, newest first. */
+export async function costModelHistory(tx: Tx, orgId: string, limit = 10) {
+  return tx.select({ params: costModels.params, createdBy: costModels.createdBy, createdAt: costModels.createdAt })
+    .from(costModels).where(eq(costModels.orgId, orgId)).orderBy(desc(costModels.createdAt)).limit(limit);
 }
 
 /** Road-mile estimate between two points: great-circle miles × 1.17 circuity + 4 (SQL expression). */
@@ -117,11 +141,11 @@ export async function rebuildFacts(tx: Tx, orgId: string, model?: CostModel): Pr
     ),
     fp as (
       select truck_id, date_trunc('month', (txn_at at time zone (select tz from org))::date)::date as mon, sum(gallons) as gal, sum(amount_cents) as amt
-      from fuel_transactions where org_id = ${p.org} and truck_id is not null and coalesce(product, 'diesel') <> 'def' group by 1, 2
+      from fuel_transactions where org_id = ${p.org} and truck_id is not null and coalesce(product, 'diesel') = 'diesel' group by 1, 2
     ),
     fleet_price as (
       select date_trunc('month', (txn_at at time zone (select tz from org))::date)::date as mon, sum(amount_cents)::float8 / nullif(sum(gallons), 0) as ppg
-      from fuel_transactions where org_id = ${p.org} and coalesce(product, 'diesel') <> 'def' group by 1
+      from fuel_transactions where org_id = ${p.org} and coalesce(product, 'diesel') = 'diesel' group by 1
     ),
     -- One row per truck-month with load miles, ELD miles and fuel, and fuel purchases; trailing three-month MPG.
     tmon as (
@@ -161,7 +185,11 @@ export async function rebuildFacts(tx: Tx, orgId: string, model?: CostModel): Pr
         sum(greatest(0, extract(epoch from (s.departed_at - s.arrived_at)) / 3600 - coalesce(c.detention_free_hours, ${p.freeHours}))) as hours,
         sum(greatest(0, extract(epoch from (s.departed_at - s.arrived_at)) / 3600 - coalesce(c.detention_free_hours, ${p.freeHours})) * coalesce(c.detention_rate_cents, ${p.detRate})) as potential,
         count(*) filter (where s.appt_end is not null and s.arrived_at is not null) as appt_stops,
-        count(*) filter (where s.appt_end is not null and s.arrived_at is not null and s.arrived_at <= s.appt_end) as on_time
+        count(*) filter (where s.appt_end is not null and s.arrived_at is not null and s.arrived_at <= s.appt_end) as on_time,
+        sum(extract(epoch from (s.departed_at - s.arrived_at)) / 3600) filter (where s.stop_type = 'pickup') as pu_dwell,
+        count(*) filter (where s.stop_type = 'pickup') as pu_n,
+        sum(extract(epoch from (s.departed_at - s.arrived_at)) / 3600) filter (where s.stop_type = 'delivery') as de_dwell,
+        count(*) filter (where s.stop_type = 'delivery') as de_n
       from load_stops s
       join loads l on l.id = s.load_id
       left join customers c on c.id = l.customer_id
@@ -187,6 +215,7 @@ export async function rebuildFacts(tx: Tx, orgId: string, model?: CostModel): Pr
         tl.amt as tolls_actual,
         coalesce(d.hours, 0) as det_hours, coalesce(d.potential, 0) as det_potential,
         coalesce(d.appt_stops, 0) as appt_stops_n, coalesce(d.on_time, 0) as on_time_n,
+        coalesce(d.pu_dwell, 0) as pu_dwell, coalesce(d.pu_n, 0) as pu_n, coalesce(d.de_dwell, 0) as de_dwell, coalesce(d.de_n, 0) as de_n,
         coalesce(bl.amt, 0) as det_billed
       from miles mi
       left join fuel_rate fr on fr.truck_id = mi.truck_id and fr.mon = mi.mon
@@ -209,14 +238,43 @@ export async function rebuildFacts(tx: Tx, orgId: string, model?: CostModel): Pr
         round(${p.fixed} * c.tdays)::bigint as fixed_c,
         (c.linehaul_cents + c.fuel_surcharge_cents + c.accessorial_cents)::bigint as revenue_c
       from costed c
-    )
+    ),
+    -- Split truck-days into the run (pickup to delivery) and the time before pickup, and cost the time and empty
+    -- miles before pickup: the empty-mile share of variable cost plus fixed cost for the days before pickup.
+    inbound as (
+      select p.*,
+        least(p.tdays, case when p.pickup_at is null or p.delivery_at is null then p.tdays
+          else greatest(0, extract(epoch from (p.delivery_at - p.pickup_at)) / 86400) end) as rdays,
+        round(
+          (p.fuel_c + p.driver_c + p.tolls_c + p.maint_c + p.tires_c) * p.em / nullif(p.tm_miles, 0)
+          + p.fixed_c * (p.tdays - least(p.tdays, case when p.pickup_at is null or p.delivery_at is null then p.tdays
+              else greatest(0, extract(epoch from (p.delivery_at - p.pickup_at)) / 86400) end)) / nullif(p.tdays, 0)
+        )::bigint as in_c
+      from priced p
+    ),
+    -- The same truck's next load: what delivering here cost in empty miles, days and money before the truck earned again.
+    nxt as (
+      select i.*,
+        case when i.truck_id is not null then lead(i.id) over tw end as nx_id,
+        case when i.truck_id is not null then lead(i.em) over tw end as nx_em,
+        case when i.truck_id is not null then lead(i.tdays - i.rdays) over tw end as nx_days,
+        case when i.truck_id is not null then lead(i.in_c) over tw end as nx_cost
+      from inbound i
+      window tw as (partition by i.truck_id order by i.pickup_at, i.id)
+    ),
+    mkt as (
+      select dest_market, avg(nx_em) as em, avg(nx_days) as days, avg(nx_cost) as cost from nxt where nx_id is not null group by 1
+    ),
+    fleet as (select avg(nx_em) as em, avg(nx_days) as days, avg(nx_cost) as cost from nxt where nx_id is not null)
     insert into fact_load (
       org_id, load_id, delivery_date, pickup_date, week_start, month_start, customer_id, truck_id, driver_id, dispatcher,
       equipment_type, origin_market, dest_market, lane, loaded_miles, empty_miles, total_miles, miles_estimated, truck_days,
       revenue_cents, linehaul_cents, fsc_cents, accessorial_cents, detention_billed_cents,
       fuel_cents, fuel_gallons, fuel_is_actual, driver_pay_cents, driver_pay_is_actual, tolls_cents, maintenance_cents,
       maintenance_is_actual, tires_cents, variable_cost_cents, contribution_cents, fixed_cost_cents, net_margin_cents,
-      costs_are_actual, detention_hours, detention_potential_cents, on_time_stops, appt_stops, built_at
+      costs_are_actual, detention_hours, detention_potential_cents, on_time_stops, appt_stops,
+      pickup_dwell_hours, pickup_dwell_stops, delivery_dwell_hours, delivery_dwell_stops,
+      run_days, reposition_in_cents, next_load_id, next_empty_miles, next_days, reposition_out_cents, next_is_estimated, built_at
     )
     select
       ${p.org}::uuid, p.id, p.d_date, p.p_date, date_trunc('week', p.d_date)::date, p.mon, p.customer_id, p.truck_id, p.driver_id, p.dispatcher,
@@ -232,8 +290,14 @@ export async function rebuildFacts(tx: Tx, orgId: string, model?: CostModel): Pr
       p.revenue_c - (p.fuel_c + p.driver_c + p.tolls_c + p.maint_c + p.tires_c) - p.fixed_c,
       -- Fixed costs come from the cost model until accounting data is connected, so a margin is never fully actual yet.
       false,
-      p.det_hours, round(p.det_potential)::bigint, p.on_time_n, p.appt_stops_n, now()
-    from priced p
+      p.det_hours, round(p.det_potential)::bigint, p.on_time_n, p.appt_stops_n,
+      p.pu_dwell, p.pu_n, p.de_dwell, p.de_n,
+      p.rdays, coalesce(p.in_c, 0), p.nx_id,
+      coalesce(p.nx_em, mk.em, fl.em, 0), coalesce(p.nx_days, mk.days, fl.days, 0), round(coalesce(p.nx_cost, mk.cost, fl.cost, 0))::bigint,
+      p.nx_id is null, now()
+    from nxt p
+    left join mkt mk on mk.dest_market is not distinct from p.dest_market
+    cross join fleet fl
   `);
   return { loads: (result as unknown as { count?: number }).count ?? 0, ms: Date.now() - t0 };
 }
