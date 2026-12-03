@@ -24,7 +24,8 @@
     "operator": "tsx scripts/make-operator.ts",
     "facts:rebuild": "tsx scripts/rebuild-facts.ts",
     "insights:run": "tsx scripts/run-insights.ts",
-    "briefing": "tsx scripts/briefing.ts"
+    "briefing": "tsx scripts/briefing.ts",
+    "copilot:eval": "tsx scripts/copilot-eval.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",

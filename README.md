@@ -57,6 +57,16 @@ npm run insights:run -- demo          # VERBOSE=1 also lists the insights
 npm run briefing -- demo              # add --email to send it
 ```
 
+## Ask (Copilot)
+
+Ask answers questions in plain language from the same metrics as the dashboards (`src/ai/copilot/`). Claude calls a small set of tools over the metrics layer (`query_metrics`, `search_entities`, `get_entity`, `list_insights`, `list_metrics`, `report_unanswerable`); the server picks the organisation for every call, builds the tables and charts from the tool results, and stores each answer with the steps behind it. Questions it cannot answer are logged under Settings → Copilot. It needs `ANTHROPIC_API_KEY`; limits are set with `COPILOT_MONTHLY_TOKENS` and `COPILOT_DAILY_QUESTIONS`.
+
+The evaluation set (`src/ai/copilot/eval.ts`) is a fixed list of questions about the demo carrier with known answers:
+
+```bash
+npm run copilot:eval                # against the seeded "demo" organisation; fails below 90%
+```
+
 ## Checks
 
 ```bash
