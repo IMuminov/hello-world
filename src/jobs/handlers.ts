@@ -12,9 +12,11 @@ import { runInsights } from "@/insights/engine";
 import { refreshEiaDiesel } from "@/integrations/public/eia";
 import { refreshFmcsa } from "@/integrations/public/fmcsa";
 import { syncIntegration } from "@/integrations/run";
+import { accessOf, canWrite } from "@/billing/plans";
+import { sendPilotReminders } from "@/billing/service";
 import { dueJobs } from "./schedule";
 
-export const QUEUES = { insights: "insights-run", briefing: "briefing-weekly", tick: "scheduler-tick", sync: "integration-sync", reference: "reference-refresh" } as const;
+export const QUEUES = { insights: "insights-run", briefing: "briefing-weekly", tick: "scheduler-tick", sync: "integration-sync", reference: "reference-refresh", billing: "billing-daily" } as const;
 export type OrgJob = { orgId: string };
 export type SyncJob = { integrationId: string };
 
@@ -22,6 +24,11 @@ export type SyncJob = { integrationId: string };
 export async function syncJob({ integrationId }: SyncJob) {
   const r = await syncIntegration(integrationId, { trigger: "schedule" });
   return { status: r.status, error: r.error };
+}
+
+/** Pilot reminders and read-only notices (src/billing/service.ts); each is sent once. */
+export async function billingJob() {
+  return sendPilotReminders();
 }
 
 /** Public reference data: EIA weekly diesel prices and FMCSA carrier records. Each is skipped without its key. */
@@ -38,7 +45,8 @@ async function getOrg(orgId: string) {
 }
 
 export async function insightsJob({ orgId }: OrgJob) {
-  await getOrg(orgId);
+  const org = await getOrg(orgId);
+  if (!canWrite(accessOf(org))) return { skipped: "read-only" };
   const r = await withOrg({ orgId }, (tx) => runInsights(tx, orgId, { trigger: "schedule" }));
   return { found: r.found, created: r.created, resolved: r.resolved, errors: r.errors.length };
 }
@@ -46,6 +54,7 @@ export async function insightsJob({ orgId }: OrgJob) {
 /** Refresh insights, write the briefing and email it (the demo organisation's briefings are not emailed). */
 export async function briefingJob({ orgId }: OrgJob) {
   const org = await getOrg(orgId);
+  if (!canWrite(accessOf(org))) return { skipped: "read-only" };
   return withOrg({ orgId }, async (tx) => {
     await runInsights(tx, orgId, { trigger: "schedule" });
     const b = await generateBriefing(tx, orgId, org.name);

@@ -6,6 +6,9 @@ import { Badge } from "@/components/ui/badge";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { operatorOverview } from "@/lib/operator";
 import { requireUser } from "@/lib/tenant";
+import { Button } from "@/components/ui/button";
+import { Input, Select } from "@/components/ui/input";
+import { extendPilotAction, manualPlanAction } from "./actions";
 
 export const metadata = { title: "Operator console" };
 
@@ -64,15 +67,28 @@ export default async function OperatorConsole() {
         <Card className="lg:col-span-3">
           <CardHeader title="All customers" />
           <table className="w-full text-sm">
-            <thead className="text-left text-xs text-muted"><tr><th className="px-4 py-2">Customer</th><th className="px-4 py-2">Plan</th><th className="px-4 py-2">Active connections</th><th className="px-4 py-2">Last import</th><th className="px-4 py-2">Signed up</th></tr></thead>
+            <thead className="text-left text-xs text-muted"><tr><th className="px-4 py-2">Customer</th><th className="px-4 py-2">Plan</th><th className="px-4 py-2">Active connections</th><th className="px-4 py-2">Last import</th><th className="px-4 py-2">Signed up</th><th className="px-4 py-2">Billing</th></tr></thead>
             <tbody>
               {orgs.map((o) => (
                 <tr key={o.id} className="border-t border-border">
                   <td className="px-4 py-2">{o.name}</td>
-                  <td className="px-4 py-2">{o.plan === "pilot" ? <Badge tone="brand">Pilot until {fmtDate(o.pilotEndsAt)}</Badge> : o.plan}</td>
+                  <td className="px-4 py-2">{o.plan === "pilot" ? <Badge tone="brand">Pilot until {fmtDate(o.pilotEndsAt)}</Badge> : <span className="capitalize">{o.plan}{o.subscriptionStatus ? ` · ${o.subscriptionStatus}` : ""}</span>}</td>
                   <td className="px-4 py-2 num">{o.connections}</td>
                   <td className="px-4 py-2">{o.lastImport ? fmtDateTime(o.lastImport) : "—"}</td>
                   <td className="px-4 py-2">{fmtDate(o.createdAt)}</td>
+                  <td className="px-4 py-2">
+                    <div className="flex flex-wrap gap-2">
+                      <form action={extendPilotAction.bind(null, o.id)} className="flex items-center gap-1">
+                        <Select name="days" defaultValue="30" className="h-7 text-xs"><option value="14">14 days</option><option value="30">30 days</option><option value="90">90 days</option></Select>
+                        <Button size="sm" variant="secondary" className="h-7 text-xs">Extend pilot</Button>
+                      </form>
+                      <form action={manualPlanAction.bind(null, o.id)} className="flex items-center gap-1">
+                        <Select name="plan" defaultValue="starter" className="h-7 text-xs"><option value="starter">Starter</option><option value="growth">Growth</option><option value="scale">Scale</option><option value="enterprise">Enterprise</option></Select>
+                        <Input name="until" type="date" required className="h-7 w-36 text-xs" />
+                        <Button size="sm" variant="secondary" className="h-7 text-xs">Invoice plan</Button>
+                      </form>
+                    </div>
+                  </td>
                 </tr>
               ))}
             </tbody>

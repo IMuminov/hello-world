@@ -17,6 +17,8 @@ import { Card, CardBody, CardHeader, EmptyState, PageHeader } from "@/components
 import { fmtDate, fmtMoney, fmtNum, fmtPerMile, fmtShortDate } from "@/lib/format";
 import { fmtDelta, fmtMetric } from "@/lib/metric-format";
 import { requireOrg } from "@/lib/tenant";
+import { gettingStarted } from "@/lib/onboarding";
+import { GettingStarted } from "@/components/app/getting-started";
 import { cn } from "@/lib/utils";
 import { getMetric, laneLabel } from "@/metrics/definitions";
 import { addDays, periodParams, resolvePeriod, type Period } from "@/metrics/period";
@@ -93,11 +95,14 @@ export default async function Overview({ params, searchParams }: { params: Promi
   const { org: slug } = await params;
   const ctx = await requireOrg(slug);
   const data = await load(ctx.org.id, ctx.userId, await searchParams);
+  // New accounts see the getting-started checklist until it is done (not on the demo fleet).
+  const start = ctx.org.isDemo ? null : await withOrg({ orgId: ctx.org.id, userId: ctx.userId }, (tx) => gettingStarted(tx, slug));
 
   if (!data) {
     return (
       <>
         <PageHeader title="Overview" description={ctx.org.name} />
+        {start && <GettingStarted {...start} slug={slug} />}
         <EmptyState title="No loads yet" action={<div className="flex justify-center gap-4"><Link href={`/${slug}/data/imports`} className="text-sm font-medium text-brand underline">Import a load export</Link><Link href="/app?demo=1" className="text-sm font-medium text-brand underline">Explore the demo fleet</Link></div>}>
           The Overview fills in as soon as there are loads. Upload a load (trip) export from your dispatch system under Data → Imports,
           or ask us to set it up for you. In the meantime, the demo fleet shows what you will see.
@@ -131,6 +136,7 @@ export default async function Overview({ params, searchParams }: { params: Promi
         }
         actions={<PeriodPicker path={base} period={period} asOf={cov.last!} />}
       />
+      {start && !start.complete && <GettingStarted {...start} slug={slug} />}
 
       <section aria-label="Headline numbers" className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {TILES.map((t) => {

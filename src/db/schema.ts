@@ -94,12 +94,29 @@ export const organizations = pgTable("organizations", {
   dotNumber: text("dot_number"),
   mcNumber: text("mc_number"),
   timeZone: text("time_zone").notNull().default("America/Chicago"),
+  /** pilot | starter | growth | scale | enterprise | demo (src/billing/plans.ts). */
   plan: text("plan").notNull().default("pilot"),
   isDemo: boolean("is_demo").notNull().default(false),
   pilotEndsAt: ts("pilot_ends_at"),
+  /** Stripe subscription status (active, past_due, canceled, …), or "manual" for an invoice-billed plan set by an operator. */
+  subscriptionStatus: text("subscription_status"),
+  billingInterval: text("billing_interval"), // month | year
+  /** End of the period paid for (Stripe), or the paid-until date of a manual plan. */
+  currentPeriodEnd: ts("current_period_end"),
+  stripeCustomerId: text("stripe_customer_id").unique(),
+  stripeSubscriptionId: text("stripe_subscription_id").unique(),
   /** Inbound email address token for scheduled file drops (section 8.3). */
   inboundToken: text("inbound_token").notNull().default(sql`encode(gen_random_bytes(9), 'hex')`),
   settings: jsonb("settings").$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: createdAt(),
+});
+
+/** Stripe webhook events received, by event id: makes processing idempotent and leaves a trail. */
+export const billingEvents = pgTable("billing_events", {
+  id: text("id").primaryKey(),
+  orgId: uuid("org_id").references(() => organizations.id, { onDelete: "set null" }),
+  type: text("type").notNull(),
+  payload: jsonb("payload").$type<Record<string, unknown>>().notNull(),
   createdAt: createdAt(),
 });
 

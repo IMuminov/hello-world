@@ -39,7 +39,7 @@ const GROUPS: Group[] = [
   { items: [{ href: "/settings", label: "Settings", icon: Settings }] },
 ];
 
-export function Nav({ slug }: { slug: string }) {
+export function Nav({ slug, locked = [] }: { slug: string; locked?: string[] }) {
   const path = usePathname();
   const qs = useSearchParams();
   // Keep the selected period when moving between pages.
@@ -67,6 +67,7 @@ export function Nav({ slug }: { slug: string }) {
                     <Icon className="h-4 w-4 shrink-0" />
                     <span className="flex-1">{it.label}</span>
                     {it.soon && <span className="text-[10px] uppercase text-muted">soon</span>}
+                    {!it.soon && locked.includes(it.href) && <span className="text-[10px] uppercase text-muted" title="Not in your plan">Growth</span>}
                   </Link>
                 </li>
               );

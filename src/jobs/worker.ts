@@ -8,7 +8,7 @@
 import "dotenv/config";
 import { PgBoss } from "pg-boss";
 import { dueIntegrations } from "@/integrations/run";
-import { briefingJob, dueOrganisations, insightsJob, QUEUES, referenceJob, syncJob, type OrgJob, type SyncJob } from "./handlers";
+import { billingJob, briefingJob, dueOrganisations, insightsJob, QUEUES, referenceJob, syncJob, type OrgJob, type SyncJob } from "./handlers";
 
 const url = process.env.DATABASE_URL_OWNER;
 if (!url) throw new Error("DATABASE_URL_OWNER is not set");
@@ -22,6 +22,7 @@ for (const name of [QUEUES.insights, QUEUES.briefing]) {
 }
 await boss.createQueue(QUEUES.sync, { policy: "exclusive", retryLimit: 1, retryDelay: 900, expireInSeconds: 3600 });
 await boss.createQueue(QUEUES.reference, { policy: "exclusive", expireInSeconds: 3600 });
+await boss.createQueue(QUEUES.billing, { policy: "exclusive", expireInSeconds: 1800 });
 await boss.createQueue(QUEUES.tick, { policy: "exclusive" });
 
 async function tick() {
@@ -57,7 +58,14 @@ await boss.work(QUEUES.reference, async () => {
   console.info(`reference data: ${JSON.stringify(r)}`);
   return r;
 });
+await boss.work(QUEUES.billing, async () => {
+  const r = await billingJob();
+  console.info(`billing reminders: ${JSON.stringify(r)}`);
+  return r;
+});
 await boss.work(QUEUES.tick, async () => tick());
+// Pilot reminders once a day, mid-morning across US time zones.
+await boss.schedule(QUEUES.billing, "17 15 * * *");
 // EIA publishes diesel prices on Monday afternoons (Eastern); refresh daily at 20:13 UTC, which also catches holiday delays.
 await boss.schedule(QUEUES.reference, "13 20 * * *");
 await boss.schedule(QUEUES.tick, "7 * * * *");

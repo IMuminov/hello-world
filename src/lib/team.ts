@@ -1,5 +1,5 @@
 import "server-only";
-import { and, desc, eq, gt, isNull } from "drizzle-orm";
+import { and, desc, eq, gt, isNull, like, sql } from "drizzle-orm";
 import { withOrg } from "@/db/client";
 import { auditLog, memberships, operatorGrants, user } from "@/db/schema";
 import { systemDb } from "@/db/system";
@@ -50,14 +50,24 @@ export async function operatorActivity(orgId: string, limit = 50) {
     .limit(limit);
 }
 
-export async function recentAudit(orgId: string, limit = 100) {
+/** The organisation's activity log, newest first; filter by who acted (user, operator, system) and by action area. */
+export async function recentAudit(orgId: string, limit = 100, filter: { actor?: string; area?: string } = {}) {
+  const conds = [eq(auditLog.orgId, orgId)];
+  if (filter.actor && ["user", "operator", "system"].includes(filter.actor)) conds.push(eq(auditLog.actorType, filter.actor));
+  if (filter.area && /^[a-z_]+$/.test(filter.area)) conds.push(like(auditLog.action, `${filter.area}.%`));
   return systemDb
-    .select({ action: auditLog.action, entity: auditLog.entity, actorType: auditLog.actorType, createdAt: auditLog.createdAt, name: user.name, details: auditLog.details })
+    .select({ action: auditLog.action, entity: auditLog.entity, entityId: auditLog.entityId, actorType: auditLog.actorType, createdAt: auditLog.createdAt, name: user.name, details: auditLog.details })
     .from(auditLog)
     .leftJoin(user, eq(user.id, auditLog.userId))
-    .where(eq(auditLog.orgId, orgId))
+    .where(and(...conds))
     .orderBy(desc(auditLog.createdAt))
     .limit(limit);
+}
+
+/** Action areas present in an organisation's log (the part before the dot), for the filter. */
+export async function auditAreas(orgId: string) {
+  const rows = await systemDb.selectDistinct({ area: sql<string>`split_part(${auditLog.action}, '.', 1)` }).from(auditLog).where(eq(auditLog.orgId, orgId));
+  return rows.map((r) => r.area).sort();
 }
 
 export async function grantOperatorAccess(ctx: OrgContext, days: number, reason: string) {

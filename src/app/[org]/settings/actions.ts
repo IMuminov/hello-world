@@ -1,5 +1,7 @@
 "use server";
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
+import { deleteOrganization } from "@/lib/org-deletion";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { withOrg } from "@/db/client";
@@ -91,4 +93,18 @@ export async function updateOrgAction(slug: string, _: State, form: FormData): P
   } catch (e) {
     return { error: e instanceof z.ZodError ? e.issues[0]?.message ?? "Invalid input" : (e as Error).message };
   }
+}
+
+/** Owner only, never an operator under a grant, and only after typing the company name. Irreversible. */
+export async function deleteOrgAction(slug: string, _: State, form: FormData): Promise<State> {
+  try {
+    const ctx = await requireOrg(slug);
+    if (ctx.org.isDemo) return { error: "The demo account cannot be deleted." };
+    if (ctx.viaOperatorGrant || !can.manageOrganization(ctx.role)) return { error: "Only an owner of the company can delete it." };
+    if (String(form.get("confirm") ?? "").trim() !== ctx.org.name) return { error: "Type the company name exactly as shown to confirm." };
+    await deleteOrganization(ctx.org.id, { userId: ctx.userId, viaOperatorGrant: false });
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  redirect("/app");
 }

@@ -9,6 +9,7 @@ const TABS = [
   ["copilot", "Copilot"],
   ["access", "Deep Cluster access"],
   ["organization", "Organisation"],
+  ["billing", "Billing"],
   ["audit", "Activity log"],
 ] as const;
 

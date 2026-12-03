@@ -14,6 +14,7 @@ import { newInboundToken, sheetCsvUrl } from "@/integrations/file-drop";
 import { connectorFor } from "@/integrations/registry";
 import { syncIntegration } from "@/integrations/run";
 import type { FetchLike } from "@/integrations/types";
+import { requireFeature, requireWritable } from "@/billing/access";
 import { audit } from "@/lib/audit";
 import { encryptJson } from "@/lib/crypto";
 import { can } from "@/lib/permissions";
@@ -25,6 +26,7 @@ async function manageCtx(slug: string) {
   const ctx = await requireOrg(slug);
   if (ctx.org.isDemo && !ctx.isOperator) throw new Error("The demo account is read-only. Set up your own company to connect your systems.");
   if (!can.manageIntegrations(ctx.role)) throw new Error("Only owners and admins can manage connections.");
+  requireWritable(ctx);
   return { ctx, tenant: { orgId: ctx.org.id, userId: ctx.userId }, who: { orgId: ctx.org.id, userId: ctx.userId, viaOperatorGrant: ctx.viaOperatorGrant } };
 }
 
@@ -41,6 +43,7 @@ export async function connectDirectAction(slug: string, providerKey: string, _: 
     const { ctx, tenant, who } = await manageCtx(slug);
     const connector = connectorFor(providerKey);
     if (!connector) return { error: "This system does not have a direct connection yet." };
+    requireFeature(ctx, "direct_connections");
     const credentials: Record<string, string> = {};
     for (const f of connector.credentialFields) {
       const v = String(form.get(f.key) ?? "").trim();

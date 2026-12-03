@@ -10,6 +10,9 @@ import { PeriodPicker, hrefWith } from "@/components/app/period-picker";
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { fmtDate, fmtDateTime, fmtMoney, fmtNum, fmtNum1, fmtPct } from "@/lib/format";
 import { one, type SP } from "@/lib/search-params";
+import { FeatureLocked } from "@/components/app/billing";
+import { hasFeature } from "@/billing/plans";
+import { orgAccess } from "@/billing/access";
 import { requireOrg } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getCostModel } from "@/metrics/facts";
@@ -30,6 +33,7 @@ export default async function FuelPage({ params, searchParams }: { params: Promi
   const { org: slug } = await params;
   const sp = await searchParams;
   const ctx = await requireOrg(slug);
+  if (!hasFeature(orgAccess(ctx), "operations")) return (<><PageHeader title="Fuel & Idle" /><FeatureLocked feature="operations" slug={slug} title="Fuel & Idle" /></>);
   const tab = TABS.some(([k]) => k === one(sp.tab)) ? one(sp.tab)! : "idle";
   const base = `/${slug}/operations/fuel`;
 

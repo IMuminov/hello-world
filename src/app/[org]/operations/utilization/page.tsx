@@ -10,6 +10,9 @@ import { NeedsData, SortedTable, Stat, StatGrid, opsPeriodInput, type Col } from
 import { Card, CardHeader, PageHeader } from "@/components/ui/card";
 import { fmtDate, fmtMoney, fmtNum, fmtPct, fmtShortDate } from "@/lib/format";
 import type { SP } from "@/lib/search-params";
+import { FeatureLocked } from "@/components/app/billing";
+import { hasFeature } from "@/billing/plans";
+import { orgAccess } from "@/billing/access";
 import { requireOrg } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { median, operationsData, utilization, type UtilRow } from "@/metrics/operations";
@@ -22,6 +25,7 @@ export default async function UtilizationPage({ params, searchParams }: { params
   const { org: slug } = await params;
   const sp = await searchParams;
   const ctx = await requireOrg(slug);
+  if (!hasFeature(orgAccess(ctx), "operations")) return (<><PageHeader title="Utilization" /><FeatureLocked feature="operations" slug={slug} title="Utilization" /></>);
   const base = `/${slug}/operations/utilization`;
   const data = await withOrg({ orgId: ctx.org.id, userId: ctx.userId }, async (tx) => {
     const has = await operationsData(tx);

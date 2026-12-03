@@ -13,7 +13,7 @@ export async function operatorOverview() {
     .orderBy(operatorGrants.expiresAt);
   const orgs = await systemDb
     .select({
-      id: organizations.id, name: organizations.name, plan: organizations.plan, pilotEndsAt: organizations.pilotEndsAt, createdAt: organizations.createdAt,
+      id: organizations.id, name: organizations.name, plan: organizations.plan, pilotEndsAt: organizations.pilotEndsAt, createdAt: organizations.createdAt, subscriptionStatus: organizations.subscriptionStatus,
       connections: sql<number>`(select count(*)::int from ${integrations} i where i.org_id = ${organizations.id} and i.status = 'active')`,
       lastImport: sql<string | null>`(select max(b.committed_at)::text from ${importBatches} b where b.org_id = ${organizations.id})`,
     })

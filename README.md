@@ -75,6 +75,14 @@ The evaluation set (`src/ai/copilot/eval.ts`) is a fixed list of questions about
 npm run copilot:eval                # against the seeded "demo" organisation; fails below 90%
 ```
 
+## Billing and plans
+
+Plans follow PLAN.md 16.1 (`src/billing/plans.ts`): Starter, Growth and Scale by fleet size, monthly or annual (annual is charged as 10 months), and Enterprise by quote. Every new organisation gets a 90-day pilot with all features. When it ends there are 14 days of grace, then the account becomes read-only: the numbers stay visible, but imports, syncs, insight runs and briefings stop until a plan is chosen. Ask, direct ELD connections and the operations modules come with Growth and above. Owners and admins choose a plan under Settings → Billing, which opens Stripe Checkout; Stripe's webhook (`/api/billing/stripe`) keeps the plan, status and paid-until date on the organisation, and the app role cannot change those columns itself. The billing portal handles cards, invoices and cancellation (save a default portal configuration in the Stripe dashboard first). Operators can extend a pilot or record an invoiced plan from the Operator Console. The worker sends pilot reminders 30, 14, 7 and 1 days before the end, when it ends, and when the account goes read-only. Environment: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (subscribe the endpoint to `checkout.session.completed`, `customer.subscription.*` and `invoice.payment_failed`).
+
+## Getting started, data export and deletion
+
+A new organisation sees a checklist on the Overview (loads, data check, cost model, first briefing, then optional fuel or ELD data and teammates). The first briefing is written and emailed as soon as the first loads arrive, by import, file drop or sync, so a carrier does not wait for Monday. Settings → Organisation → Your data downloads everything as a ZIP of CSV files (stored API keys and drop addresses are left out) and lets the owner delete the organisation: the Stripe subscription is cancelled and a record of the deletion is kept without any of the data. Settings → Activity filters the audit log by person and area and downloads it as CSV.
+
 ## Checks
 
 ```bash

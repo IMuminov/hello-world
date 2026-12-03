@@ -18,6 +18,8 @@ import { CATEGORY_LABEL, METHOD_LABEL, listIntegrations, recentRuns } from "@/in
 import { fmtDateTime, fmtNum } from "@/lib/format";
 import { can } from "@/lib/permissions";
 import { requireOrg } from "@/lib/tenant";
+import { featureMessage, orgAccess } from "@/billing/access";
+import { hasFeature } from "@/billing/plans";
 import { connectDirectAction, connectSheetAction, createFileDropAction, disconnectAction, syncNowAction } from "../actions";
 
 export const metadata = { title: "Connect a system" };
@@ -46,6 +48,7 @@ export default async function ProviderPage({ params }: { params: Promise<{ org: 
   if (!data) notFound();
   const { p, list, runs } = data;
   const connector = connectorFor(key);
+  const directAllowed = hasFeature(orgAccess(ctx), "direct_connections");
   const live = list.filter((i) => i.status !== "disconnected");
   const hasDirect = live.some((i) => i.method === "direct");
 
@@ -96,7 +99,8 @@ export default async function ProviderPage({ params }: { params: Promise<{ org: 
             <CardBody className="text-sm">
               <p className="mb-3">{connector.instructions}</p>
               {connector.status === "beta" && <p className="mb-3 text-xs text-muted">Beta: built on {p.name}&apos;s published API. If a figure looks wrong after the first sync, tell us and we will check it with you.</p>}
-              {manage && (
+              {manage && !directAllowed && <p className="rounded-md bg-surface-2 p-3">{featureMessage("direct_connections")} The email file drop below works on every plan.</p>}
+              {manage && directAllowed && (
                 <ActionForm action={connectDirectAction.bind(null, slug, key)} submit={hasDirect ? "Replace key and test" : "Test and connect"} pendingLabel="Checking the key…">
                   <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
                     {connector.credentialFields.map((f) => (

@@ -9,6 +9,9 @@ import { PeriodPicker } from "@/components/app/period-picker";
 import { PageHeader } from "@/components/ui/card";
 import { fmtDate, fmtMoney, fmtNum, fmtNum1, fmtPct } from "@/lib/format";
 import { one, type SP } from "@/lib/search-params";
+import { FeatureLocked } from "@/components/app/billing";
+import { hasFeature } from "@/billing/plans";
+import { orgAccess } from "@/billing/access";
 import { requireOrg } from "@/lib/tenant";
 import { getCostModel } from "@/metrics/facts";
 import { detention, operationsData, type DetentionRow } from "@/metrics/operations";
@@ -23,6 +26,7 @@ export default async function DetentionPage({ params, searchParams }: { params: 
   const { org: slug } = await params;
   const sp = await searchParams;
   const ctx = await requireOrg(slug);
+  if (!hasFeature(orgAccess(ctx), "operations")) return (<><PageHeader title="Detention" /><FeatureLocked feature="operations" slug={slug} title="Detention" /></>);
   const tab = (one(sp.tab) === "customer" ? "customer" : "facility") as "facility" | "customer";
   const base = `/${slug}/operations/detention`;
   const data = await withOrg({ orgId: ctx.org.id, userId: ctx.userId }, async (tx) => {

@@ -10,6 +10,11 @@ GRANT USAGE ON SCHEMA public TO deepcluster_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO deepcluster_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO deepcluster_app;
 REVOKE INSERT, UPDATE, DELETE ON markets, diesel_prices, providers, fmcsa_carriers FROM deepcluster_app;
+-- Organisations: the app may change only the details a customer edits; plan, pilot and billing fields are written by
+-- the system connection (Stripe webhook, operator console), so tenant code cannot grant itself a plan.
+REVOKE UPDATE ON organizations FROM deepcluster_app;
+GRANT UPDATE (name, dot_number, mc_number, time_zone, settings) ON organizations TO deepcluster_app;
+REVOKE INSERT, UPDATE, DELETE ON billing_events FROM deepcluster_app;
 -- Auth tables are only used through the owner connection by the auth library.
 REVOKE ALL ON "user", "session", "account", "verification" FROM deepcluster_app;
 GRANT SELECT (id, name, email, is_operator) ON "user" TO deepcluster_app;

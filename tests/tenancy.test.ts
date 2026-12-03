@@ -27,6 +27,8 @@ beforeAll(async () => {
   const [b] = await systemDb.insert(s.organizations).values({ name: "Org B", slug: `org-b-${Date.now()}` }).returning();
   A = a!.id; B = b!.id;
   await systemDb.insert(s.memberships).values([{ orgId: A, userId: userA, role: "owner" }, { orgId: B, userId: userB, role: "owner" }]);
+  // Written only by the system connection (Stripe webhook), so it is seeded that way.
+  await systemDb.insert(s.billingEvents).values({ id: `evt_tenancy_${Date.now()}`, orgId: A, type: "test", payload: {} });
 
   // Give org A at least one row in every tenant table, so the cross-tenant reads below are meaningful.
   await withOrg({ orgId: A, userId: userA }, async (tx) => {

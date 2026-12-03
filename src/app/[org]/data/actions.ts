@@ -4,6 +4,8 @@
  * refuses writes to the read-only demo account (operators excepted), and writes to the audit log.
  */
 import { revalidatePath } from "next/cache";
+import { after } from "next/server";
+import { firstBriefingQuietly } from "@/ai/first-briefing";
 import { redirect } from "next/navigation";
 import { and, eq, inArray } from "drizzle-orm";
 import { z } from "zod";
@@ -14,6 +16,7 @@ import { ENTITIES, ENTITY_KEYS, suggestMapping, type EntityKey } from "@/ingest/
 import { linkFuelUnit, runHealthCheck } from "@/ingest/health";
 import { ImportFileError, MAX_FILE_BYTES, parseFile } from "@/ingest/parse";
 import { commitBatch, getBatch, previewBatch, proposeMapping, setBatchMapping, stageBatch, type MappingState } from "@/ingest/pipeline";
+import { requireWritable } from "@/billing/access";
 import { audit } from "@/lib/audit";
 import { can } from "@/lib/permissions";
 import { requireOrg } from "@/lib/tenant";
@@ -26,6 +29,7 @@ async function importCtx(slug: string) {
   const ctx = await requireOrg(slug);
   if (ctx.org.isDemo && !ctx.isOperator) throw new Error("The demo account is read-only. Set up your own company to import data.");
   if (!can.importData(ctx.role)) throw new Error("Only owners and admins can import data.");
+  requireWritable(ctx);
   return { ctx, tenant: { orgId: ctx.org.id, userId: ctx.userId }, batchCtx: { orgId: ctx.org.id, userId: ctx.userId, timeZone: ctx.org.timeZone || "America/Chicago" } };
 }
 
@@ -131,6 +135,8 @@ export async function commitAction(slug: string, batchId: string, _: State): Pro
       await runInsights(tx, ctx.org.id, { trigger: "import" });
     });
     await audit(who(ctx), "import.committed", "import_batch", batchId, { created: stats.created, updated: stats.updated, skipped: stats.skipped, rejected: stats.rejected });
+    // A new carrier's first briefing comes right after its first data, not next Monday.
+    after(() => firstBriefingQuietly(ctx.org.id).then(() => undefined));
   } catch (e) {
     return { error: (e as Error).message };
   }

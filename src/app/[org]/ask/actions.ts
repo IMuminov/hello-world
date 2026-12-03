@@ -9,6 +9,7 @@ import { askCopilot } from "@/ai/copilot/conversations";
 import { config } from "@/lib/config";
 import { can } from "@/lib/permissions";
 import { requireOrg } from "@/lib/tenant";
+import { requireFeature } from "@/billing/access";
 
 export type AskState = { error?: string; question?: string } | null;
 
@@ -16,6 +17,7 @@ export async function askAction(slug: string, conversationId: string | null, _: 
   const ctx = await requireOrg(slug);
   const question = String(form.get("question") ?? "");
   if (!can.askCopilot(ctx.role)) return { error: "Your role cannot use the copilot.", question };
+  try { requireFeature(ctx, "copilot"); } catch (e) { return { error: (e as Error).message, question }; }
   if (!config.anthropicKey) return { error: "The copilot is not set up on this server yet (no Anthropic API key).", question };
   const r = await askCopilot({
     orgId: ctx.org.id, slug, userId: ctx.userId, role: ctx.role, company: ctx.org.name, settings: ctx.org.settings,

@@ -12,6 +12,9 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { withOrg } from "@/db/client";
 import { integrationRuns, integrations, organizations } from "@/db/schema";
 import { systemDb } from "@/db/system";
+import { firstBriefingQuietly } from "@/ai/first-briefing";
+import { READ_ONLY_MESSAGE } from "@/billing/access";
+import { accessOf, canWrite, hasFeature } from "@/billing/plans";
 import { runInsights } from "@/insights/engine";
 import { localParts } from "@/jobs/schedule";
 import { decryptJson } from "@/lib/crypto";
@@ -38,10 +41,10 @@ export function syncRange(opts: { today: string; lastDay: string | null; backfil
 }
 
 async function load(integrationId: string) {
-  const [row] = await systemDb.select({ i: integrations, tz: organizations.timeZone, slug: organizations.slug })
+  const [row] = await systemDb.select({ i: integrations, tz: organizations.timeZone, slug: organizations.slug, org: organizations })
     .from(integrations).innerJoin(organizations, eq(organizations.id, integrations.orgId)).where(eq(integrations.id, integrationId)).limit(1);
   if (!row) throw new Error(`Integration ${integrationId} not found`);
-  return { ...row.i, timeZone: row.tz || "America/Chicago", slug: row.slug };
+  return { ...row.i, timeZone: row.tz || "America/Chicago", slug: row.slug, access: accessOf(row.org) };
 }
 
 async function startRun(orgId: string, integrationId: string, trigger: RunTrigger, range?: { from: string; to: string }) {
@@ -69,6 +72,7 @@ async function finishRun(orgId: string, runId: string, integrationId: string, o:
 export async function syncIntegration(integrationId: string, opts: { trigger: RunTrigger; fetch?: FetchLike; now?: Date; insights?: boolean } = { trigger: "manual" }): Promise<RunOutcome> {
   const it = await load(integrationId);
   if (it.status === "disconnected") return { runId: "", status: "skipped", error: "Disconnected." };
+  if (!canWrite(it.access)) return { runId: "", status: "skipped", error: READ_ONLY_MESSAGE };
   const f = opts.fetch ?? (fetch as unknown as FetchLike);
   if (it.method === "sheet") return syncSheet(it, opts.trigger, f);
   if (it.method !== "direct") return { runId: "", status: "skipped", error: `Method ${it.method} is not synced on a schedule.` };
@@ -91,6 +95,7 @@ export async function syncIntegration(integrationId: string, opts: { trigger: Ru
     const stats = { ...written, read: { vehicles: data.vehicles?.length ?? 0, drivers: data.drivers?.length ?? 0, telematics: data.telematics?.length ?? 0, hos: data.hos?.length ?? 0, fuel: data.fuel?.length ?? 0 }, warnings };
     const status = warnings.length ? "partial" : "ok";
     await finishRun(it.orgId, runId, it.id, { status, stats, error: warnings.join(" ") || undefined, lastDay: range.to });
+    if (opts.insights !== false) await firstBriefingQuietly(it.orgId);
     return { runId, status, stats };
   } catch (e) {
     const error = (e as Error).message.slice(0, 500);
@@ -132,6 +137,7 @@ async function deliverAndFinish(it: Loaded, runId: string, files: { name: string
   const status = results.every((x) => x.status === "committed") ? "ok" : results.some((x) => x.status === "committed") ? "partial" : results.some((x) => x.status === "needs_review") ? "partial" : "error";
   const error = results.filter((x) => x.status !== "committed").map((x) => `${x.file}: ${x.message}`).join(" ") || undefined;
   await finishRun(it.orgId, runId, it.id, { status, stats: { files: results }, error, wrote: results.some((x) => x.status === "committed") });
+  if (results.some((x) => x.status === "committed")) await firstBriefingQuietly(it.orgId);
   return { runId, status, stats: { files: results }, error };
 }
 
@@ -143,6 +149,10 @@ export async function receiveFiles(token: string, files: { name: string; bytes: 
   const it = await load(row.id);
   if (it.status === "disconnected") return { runId: "", status: "skipped", error: "Disconnected." };
   const runId = await startRun(it.orgId, it.id, "inbound");
+  if (!canWrite(it.access)) {
+    await finishRun(it.orgId, runId, it.id, { status: "error", error: READ_ONLY_MESSAGE });
+    return { runId, status: "error", error: READ_ONLY_MESSAGE };
+  }
   if (!files.length) {
     await finishRun(it.orgId, runId, it.id, { status: "error", error: "The email had no CSV or Excel attachment." });
     return { runId, status: "error", error: "No attachment." };
@@ -152,12 +162,15 @@ export async function receiveFiles(token: string, files: { name: string; bytes: 
 
 /** Integrations due for their daily sync: active or failing, with no run yet today (local), from 01:00 local time. A failing one is retried the next day, not every hour. */
 export async function dueIntegrations(now = new Date()) {
-  const rows = await systemDb.select({ id: integrations.id, tz: organizations.timeZone,
+  const rows = await systemDb.select({ id: integrations.id, tz: organizations.timeZone, org: organizations, method: integrations.method,
       lastRunMs: sql<number | null>`(select (extract(epoch from max(r.started_at)) * 1000)::float8 from integration_runs r where r.integration_id = ${integrations.id} and r.trigger <> 'inbound')` })
     .from(integrations).innerJoin(organizations, eq(organizations.id, integrations.orgId))
     .where(sql`${integrations.method} in ('direct', 'sheet') and ${integrations.status} in ('active', 'error')`)
     .orderBy(desc(integrations.createdAt));
   return rows.filter((r) => {
+    // Read-only accounts do not sync; direct connections need a plan that includes them.
+    const access = accessOf(r.org, now);
+    if (!canWrite(access) || (r.method === "direct" && !hasFeature(access, "direct_connections"))) return false;
     const tz = r.tz || "America/Chicago";
     const local = localParts(now, tz);
     if (local.hour < SYNC_LOCAL_HOUR) return false;

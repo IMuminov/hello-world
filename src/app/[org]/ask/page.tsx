@@ -12,6 +12,9 @@ import { Card, PageHeader } from "@/components/ui/card";
 import { config } from "@/lib/config";
 import { fmtDate, fmtDateTime } from "@/lib/format";
 import { one, type SP } from "@/lib/search-params";
+import { FeatureLocked } from "@/components/app/billing";
+import { hasFeature } from "@/billing/plans";
+import { orgAccess } from "@/billing/access";
 import { requireOrg } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { dataCoverage } from "@/metrics/query";
@@ -35,6 +38,7 @@ export default async function AskPage({ params, searchParams }: { params: Promis
   const { org: slug } = await params;
   const sp = await searchParams;
   const ctx = await requireOrg(slug);
+  if (!hasFeature(orgAccess(ctx), "copilot")) return (<><PageHeader title="Ask" /><FeatureLocked feature="copilot" slug={slug} title="Ask" /></>);
   const requested = one(sp.c);
   const cid = requested && UUID.test(requested) ? requested : null;
 
