@@ -8,6 +8,13 @@
       "when": 1796307384515,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1796308707207,
+      "tag": "0001_fact_load_cost_sources",
+      "breakpoints": true
     }
   ]
 }

@@ -18,5 +18,6 @@ export async function createOrgAction(_: unknown, form: FormData) {
   if (!parsed.success) return { error: parsed.error.issues[0]?.message ?? "Invalid input" };
   const org = await createOrganization(user.id, parsed.data);
   await audit({ orgId: org.id, userId: user.id, viaOperatorGrant: false }, "organization.created", "organization", org.id);
-  redirect(`/${org.slug}/data/connections?welcome=1`);
+  // The Overview explains how to get data in until the Connections page ships (M2).
+  redirect(`/${org.slug}`);
 }

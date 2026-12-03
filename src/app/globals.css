@@ -22,7 +22,7 @@
   --color-bad: #d55e00;
   --color-warn: #b7791f;
   --color-chart-1: #2563eb;
-  --color-chart-2: #e69f00;
+  --color-chart-2: #b8790a; /* validated: CVD and 3:1 contrast on the light surface */
   --color-chart-3: #009e73;
   --color-chart-4: #cc79a7;
   --color-chart-5: #56b4e9;
@@ -40,6 +40,9 @@
   --color-good: #5aa2f0;
   --color-bad: #f08a3c;
   --color-warn: #e2b04a;
+  /* Chart series re-stepped for the dark surface (validated separately, not an automatic flip). */
+  --color-chart-1: #4f83f1;
+  --color-chart-2: #d08c00;
 }
 
 html, body { background: var(--color-bg); color: var(--color-text); }

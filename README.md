@@ -17,7 +17,7 @@ cp .env.example .env              # then set BETTER_AUTH_SECRET and CREDENTIALS_
 docker compose up -d              # PostgreSQL; creates the deepcluster roles and database on first start
 npm install
 npm run db:migrate                # schema, row-level security policies, reference data
-npm run demo:seed                 # optional: the synthetic 150-truck demo fleet
+npm run demo:seed                 # optional: the synthetic 150-truck demo fleet (~1 min; add -- --trucks 20 --months 3 for a quick one)
 npm run dev                       # http://localhost:3000
 npm run worker                    # background jobs (imports, fact rebuilds, insights, briefings)
 ```
@@ -29,6 +29,14 @@ To make yourself a Deep Cluster operator (for done-for-you set-up in customers' 
 ```bash
 npm run operator -- you@example.com
 ```
+
+## Demo data
+
+`npm run demo:generate` writes the demo carrier's source-shaped files (a TMS load export and a fuel-card export) to `demo/files/`; `npm run demo:seed` loads it into the `demo` organisation and builds its facts. The data is synthetic and contains ten planted problems the product must find (PLAN.md section 14).
+
+## Metrics
+
+Every KPI is defined once in `src/metrics/definitions.ts` (SQL over `fact_load`) and read through `queryMetrics()` in `src/metrics/query.ts`. `fact_load` is built by `src/metrics/facts.ts` from the loads, fuel, ELD and maintenance data plus the organisation's cost model; the header of that file says how each cost is derived and when it counts as actual.
 
 ## Checks
 

@@ -645,7 +645,9 @@ export const factLoad = pgTable(
     driverPayIsActual: boolean("driver_pay_is_actual").notNull().default(false),
     tollsCents: bigint("tolls_cents", { mode: "number" }).notNull().default(0),
     maintenanceCents: bigint("maintenance_cents", { mode: "number" }).notNull().default(0),
+    fuelIsActual: boolean("fuel_is_actual").notNull().default(false),
     tiresCents: bigint("tires_cents", { mode: "number" }).notNull().default(0),
+    maintenanceIsActual: boolean("maintenance_is_actual").notNull().default(false),
     variableCostCents: bigint("variable_cost_cents", { mode: "number" }).notNull().default(0),
     contributionCents: bigint("contribution_cents", { mode: "number" }).notNull().default(0),
     fixedCostCents: bigint("fixed_cost_cents", { mode: "number" }).notNull().default(0),
@@ -660,6 +662,8 @@ export const factLoad = pgTable(
   (t) => [
     index("fact_load_org_date_idx").on(t.orgId, t.deliveryDate),
     index("fact_load_org_lane_idx").on(t.orgId, t.lane),
+    index("fact_load_org_truck_idx").on(t.orgId, t.truckId, t.deliveryDate),
+    index("fact_load_org_customer_idx").on(t.orgId, t.customerId, t.deliveryDate),
   ],
 );
 
