@@ -72,6 +72,19 @@ export const METRICS: MetricDef[] = [
   base("detention_potential", "Detention earned", "cents", "sum(f.detention_potential_cents)", "Detention hours × the customer's detention rate.", null),
   base("detention_billed", "Detention billed", "cents", "sum(f.detention_billed_cents)", "Detention charges on the loads.", "higher"),
 
+  base("pickup_dwell_hours", "Hours at pickups", "hours", "sum(f.pickup_dwell_hours)", "Hours between arrival and departure at pickup stops with both times recorded.", "lower"),
+  base("pickup_dwell_stops", "Timed pickups", "count", "sum(f.pickup_dwell_stops)", "Pickup stops with arrival and departure times.", null),
+  base("delivery_dwell_hours", "Hours at deliveries", "hours", "sum(f.delivery_dwell_hours)", "Hours between arrival and departure at delivery stops with both times recorded.", "lower"),
+  base("delivery_dwell_stops", "Timed deliveries", "count", "sum(f.delivery_dwell_stops)", "Delivery stops with arrival and departure times.", null),
+
+  // --- Repositioning (what happens after delivery; PLAN.md 5.4) ---------------------------------------------
+  base("run_days", "Days loaded", "days", "sum(f.run_days)", "Days from pickup to delivery.", null),
+  base("reposition_in", "Cost to reach pickup", "cents", "sum(f.reposition_in_cents)", "Cost of the empty miles and waiting before each load's pickup (part of its net margin).", "lower"),
+  base("reposition_out", "Cost after delivery", "cents", "sum(f.reposition_out_cents)", "Cost of the empty miles and waiting before the truck's next load after each delivery.", "lower"),
+  base("next_empty_miles", "Empty miles after delivery", "miles", "sum(f.next_empty_miles)", "Empty miles the truck drove to its next pickup after each delivery.", "lower"),
+  base("next_days", "Days to next load", "days", "sum(f.next_days)", "Days from each delivery to the truck's next pickup (waiting and driving empty).", "lower"),
+  base("loads_next_estimated", "Loads without a next load yet", "count", "count(*) filter (where f.next_is_estimated)", "Loads whose truck has no later load yet; what follows them is estimated from the destination's average.", null),
+
   // --- Data quality of the figures --------------------------------------------------------------------------
   base("loads_miles_estimated", "Loads with estimated miles", "count", "count(*) filter (where f.miles_estimated)", "Loads whose loaded or empty miles were missing and were estimated.", "lower"),
   base("loads_driver_pay_actual", "Loads with recorded driver pay", "count", "count(*) filter (where f.driver_pay_is_actual)", "Loads whose driver pay came from the data rather than the cost model.", "higher"),
@@ -95,6 +108,30 @@ export const METRICS: MetricDef[] = [
   derived("avg_length_of_haul", "Average length of haul", "miles", ["loaded_miles", "loads"], (v) => ratio(v.loaded_miles, v.loads), "Loaded miles ÷ loads.", null),
   derived("mpg", "Fuel economy", "mpg", ["total_miles", "fuel_gallons"], (v) => ratio(v.total_miles, v.fuel_gallons), "Miles ÷ gallons used (including idle).", "higher"),
   derived("on_time_pct", "On-time %", "ratio", ["on_time_stops", "appt_stops"], (v) => ratio(v.on_time_stops, v.appt_stops), "Stops arrived by the end of the appointment window ÷ stops with an appointment.", "higher"),
+  derived("revenue_per_load", "Revenue per load", "cents", ["revenue", "loads"], (v) => ratio(v.revenue, v.loads), "Revenue ÷ loads.", "higher"),
+  derived("margin_per_load", "Net margin per load", "cents", ["net_margin", "loads"], (v) => ratio(v.net_margin, v.loads), "Net margin ÷ loads.", "higher"),
+  derived("avg_truck_days", "Truck-days per load", "days", ["truck_days", "loads"], (v) => ratio(v.truck_days, v.loads), "Truck-days ÷ loads.", null),
+  derived("avg_pickup_dwell", "Average time at pickup", "hours", ["pickup_dwell_hours", "pickup_dwell_stops"], (v) => ratio(v.pickup_dwell_hours, v.pickup_dwell_stops), "Hours from arrival to departure, per timed pickup stop.", "lower"),
+  derived("avg_delivery_dwell", "Average time at delivery", "hours", ["delivery_dwell_hours", "delivery_dwell_stops"], (v) => ratio(v.delivery_dwell_hours, v.delivery_dwell_stops), "Hours from arrival to departure, per timed delivery stop.", "lower"),
+  derived(
+    "round_trip_margin", "Round-trip margin", "cents", ["net_margin", "reposition_in", "reposition_out"],
+    (v) => (v.net_margin == null ? null : v.net_margin + (v.reposition_in ?? 0) - (v.reposition_out ?? 0)),
+    "Net margin if each load pays for getting the truck to its next load (empty miles and waiting after delivery) instead of for reaching its own pickup. Shows lanes that look profitable until the trip back is counted.",
+    "higher",
+  ),
+  derived(
+    "round_trip_margin_per_mile", "Round-trip margin per mile", "cents_per_mile", ["net_margin", "reposition_in", "reposition_out", "loaded_miles", "next_empty_miles"],
+    (v) => (v.net_margin == null ? null : ratio(v.net_margin + (v.reposition_in ?? 0) - (v.reposition_out ?? 0), (v.loaded_miles ?? 0) + (v.next_empty_miles ?? 0))),
+    "Round-trip margin ÷ (loaded miles + empty miles to the next load after delivery).", "higher",
+  ),
+  derived(
+    "round_trip_margin_per_day", "Round-trip margin per day", "cents_per_day", ["net_margin", "reposition_in", "reposition_out", "run_days", "next_days"],
+    (v) => (v.net_margin == null ? null : ratio(v.net_margin + (v.reposition_in ?? 0) - (v.reposition_out ?? 0), (v.run_days ?? 0) + (v.next_days ?? 0))),
+    "Round-trip margin ÷ (days loaded + days until the next load after delivery).", "higher",
+  ),
+  derived("avg_next_empty_miles", "Empty miles to next load", "miles", ["next_empty_miles", "loads"], (v) => ratio(v.next_empty_miles, v.loads), "Average empty miles from each delivery to the truck's next pickup.", "lower"),
+  derived("avg_days_to_next_load", "Days to next load", "days", ["next_days", "loads"], (v) => ratio(v.next_days, v.loads), "Average days from each delivery to the truck's next pickup.", "lower"),
+  derived("reposition_cost_per_load", "Cost after delivery per load", "cents", ["reposition_out", "loads"], (v) => ratio(v.reposition_out, v.loads), "Average cost of the empty miles and waiting before the next load, per delivery.", "lower"),
   derived("unbilled_detention", "Unbilled detention", "cents", ["detention_potential", "detention_billed"], (v) => (v.detention_potential == null ? null : Math.max(0, v.detention_potential - (v.detention_billed ?? 0))), "Detention earned − detention billed.", "lower"),
 ];
 

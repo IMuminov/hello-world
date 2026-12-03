@@ -20,7 +20,8 @@
     "db:reset": "tsx src/db/reset.ts",
     "demo:generate": "tsx demo/generate.ts",
     "demo:seed": "tsx demo/seed.ts",
-    "operator": "tsx scripts/make-operator.ts"
+    "operator": "tsx scripts/make-operator.ts",
+    "facts:rebuild": "tsx scripts/rebuild-facts.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",
@@ -28,6 +29,7 @@
     "better-auth": "^1.7.29",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "d3-geo": "^3.1.2",
     "drizzle-orm": "^0.45.4",
     "exceljs": "^4.4.0",
     "lucide-react": "^1.87.0",
@@ -40,15 +42,20 @@
     "recharts": "^3.11.3",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.7.3",
+    "topojson-client": "^3.1.0",
+    "us-atlas": "^3.0.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@playwright/test": "^1.65.2",
     "@tailwindcss/postcss": "^4.3.5",
+    "@types/d3-geo": "^3.1.1",
     "@types/node": "^22.20.7",
     "@types/papaparse": "^5.5.2",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@types/topojson-client": "^3.1.5",
+    "@types/topojson-specification": "^1.0.5",
     "dotenv": "^18.0.10",
     "drizzle-kit": "^0.31.11",
     "eslint": "^9.39.5",

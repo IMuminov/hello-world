@@ -1,7 +1,7 @@
 /**
  * Loads: the drill-through behind every Overview number. Totals at the top come from queryMetrics with the same
- * filters as the list, so they always equal the tile that linked here. The full Profitability Explorer (other
- * dimensions, detail pages, margin waterfall) is M3.
+ * filters as the list, so they always equal the tile that linked here. Each load opens its detail page with the
+ * margin waterfall.
  */
 import Link from "next/link";
 import { sql } from "drizzle-orm";
@@ -166,7 +166,7 @@ export default async function LoadsPage({ params, searchParams }: { params: Prom
               return (
                 <tr key={r.load_id} className="border-b border-border last:border-0 hover:bg-surface-2">
                   <td className="whitespace-nowrap px-2 py-1.5">{fmtDate(r.delivery_date)}</td>
-                  <td className="px-2 py-1.5">{r.reference}</td>
+                  <td className="px-2 py-1.5"><Link href={`/${slug}/profitability/loads/${r.load_id}`} className="hover:text-brand hover:underline">{r.reference}</Link></td>
                   <td className="max-w-48 truncate px-2 py-1.5" title={r.customer ?? ""}>{r.customer ?? "—"}</td>
                   <td className="whitespace-nowrap px-2 py-1.5">{laneLabel(r.lane)}</td>
                   <td className="px-2 py-1.5">{r.truck ?? "—"}</td>

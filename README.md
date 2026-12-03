@@ -42,6 +42,10 @@ Data → Imports takes a CSV or Excel export of loads, fuel purchases, trucks, d
 
 Every KPI is defined once in `src/metrics/definitions.ts` (SQL over `fact_load`) and read through `queryMetrics()` in `src/metrics/query.ts`. `fact_load` is built by `src/metrics/facts.ts` from the loads, fuel, ELD and maintenance data plus the organisation's cost model; the header of that file says how each cost is derived and when it counts as actual.
 
+## Profitability and lanes
+
+Profitability → Lanes, Customers, Trucks, Drivers and Dispatchers show the same margin model by each dimension, with plain-language flags, CSV export and a detail page per row (`src/metrics/explorer.ts`). Lanes also has Destinations, a Network map and a Load evaluator (`src/metrics/lanes.ts`). Round-trip margin counts what it cost to get the truck to its next load after delivering; `src/metrics/facts.ts` explains how. Settings → Cost model changes the assumed costs and recalculates every margin; `npm run facts:rebuild` rebuilds facts for every organisation from the command line.
+
 ## Checks
 
 ```bash

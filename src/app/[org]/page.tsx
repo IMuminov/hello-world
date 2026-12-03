@@ -5,15 +5,16 @@
  */
 import Link from "next/link";
 import { and, desc, eq } from "drizzle-orm";
-import { ArrowDownRight, ArrowRight, ArrowUpRight, Info } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Info } from "lucide-react";
 import { withOrg } from "@/db/client";
 import { insights } from "@/db/schema";
+import { Kpi } from "@/components/app/kpi";
 import { hrefWith, PeriodPicker } from "@/components/app/period-picker";
 import { TrendChart, type TrendPoint } from "@/components/charts/trend-chart";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardBody, CardHeader, EmptyState, PageHeader } from "@/components/ui/card";
 import { fmtDate, fmtMoney, fmtNum, fmtPerMile, fmtShortDate } from "@/lib/format";
-import { fmtDelta, fmtMetric, type Delta } from "@/lib/metric-format";
+import { fmtDelta, fmtMetric } from "@/lib/metric-format";
 import { requireOrg } from "@/lib/tenant";
 import { cn } from "@/lib/utils";
 import { getMetric, laneLabel } from "@/metrics/definitions";
@@ -224,29 +225,6 @@ export default async function Overview({ params, searchParams }: { params: Promi
         </CardBody>
       </Card>
     </>
-  );
-}
-
-function DeltaText({ d }: { d: Delta | null }) {
-  if (!d) return <span className="text-muted">No comparison</span>;
-  const Icon = d.direction === "up" ? ArrowUpRight : d.direction === "down" ? ArrowDownRight : ArrowRight;
-  return (
-    <span className={cn("inline-flex items-center gap-0.5 font-medium", d.tone === "good" ? "text-good" : d.tone === "bad" ? "text-bad" : "text-muted")}>
-      <Icon className="h-3.5 w-3.5" aria-hidden />
-      {d.text}
-      <span className="sr-only">{d.tone === "good" ? " (better)" : d.tone === "bad" ? " (worse)" : ""}</span>
-    </span>
-  );
-}
-
-function Kpi({ title, value, delta, previous, help, href }: { title: string; value: string; delta: Delta | null; previous: string; help: string; href: string }) {
-  return (
-    <Link href={href} className="group rounded-lg border border-border bg-surface p-3 transition-colors hover:border-brand/50" title={help}>
-      <p className="text-xs text-muted">{title}</p>
-      <p className="num mt-1 text-2xl font-semibold tracking-tight">{value}</p>
-      <p className="mt-1 text-xs"><DeltaText d={delta} /></p>
-      <p className="num mt-0.5 text-[11px] text-muted">{previous}</p>
-    </Link>
   );
 }
 
