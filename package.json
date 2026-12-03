@@ -16,6 +16,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test --trace off",
     "db:generate": "drizzle-kit generate",
+    "db:bootstrap": "tsx scripts/bootstrap-app-role.ts",
     "db:migrate": "tsx src/db/migrate.ts",
     "db:reset": "tsx src/db/reset.ts",
     "demo:generate": "tsx demo/generate.ts",

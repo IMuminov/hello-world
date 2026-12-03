@@ -16,4 +16,4 @@ WORKDIR /app
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
 COPY --from=build /app ./
 EXPOSE 3000
-CMD ["sh", "-c", "npm run db:migrate && npx next start -p ${PORT:-3000}"]
+CMD ["sh", "-c", "npm run db:bootstrap && npm run db:migrate && npx next start -p ${PORT:-3000}"]
