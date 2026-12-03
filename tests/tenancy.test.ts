@@ -53,6 +53,7 @@ beforeAll(async () => {
     await tx.insert(s.entityLinks).values({ orgId: A, entity: "truck", source: "x", externalRef: "101", entityId: truck!.id });
     await tx.insert(s.costModels).values({ orgId: A, effectiveFrom: "2000-01-01", params: {} });
     await tx.insert(s.factLoad).values({ orgId: A, loadId: load!.id });
+    await tx.insert(s.factTruckDay).values({ orgId: A, truckId: truck!.id, day: "2026-01-01", weekStart: "2025-12-29", monthStart: "2026-01-01", status: "idle" });
     await tx.insert(s.dataQualityRuns).values({ orgId: A, score: 90, findings: [] });
     await tx.insert(s.insights).values({ orgId: A, detector: "d", fingerprint: "f", category: "data", title: "t", summary: "s", action: "a" });
     await tx.insert(s.briefings).values({ orgId: A, periodStart: "2026-01-01", periodEnd: "2026-01-07", content: {}, snapshot: {}, generator: "template" });

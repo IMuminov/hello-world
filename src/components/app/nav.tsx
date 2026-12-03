@@ -24,9 +24,9 @@ const GROUPS: Group[] = [
     { href: "/profitability/dispatchers", label: "Dispatchers", icon: Headset },
   ] },
   { label: "Operations", items: [
-    { href: "/operations/utilization", label: "Utilization", icon: Gauge, soon: true },
-    { href: "/operations/fuel", label: "Fuel & Idle", icon: Fuel, soon: true },
-    { href: "/operations/detention", label: "Detention", icon: Timer, soon: true },
+    { href: "/operations/utilization", label: "Utilization", icon: Gauge },
+    { href: "/operations/fuel", label: "Fuel & Idle", icon: Fuel },
+    { href: "/operations/detention", label: "Detention", icon: Timer },
     { href: "/operations/safety", label: "Safety", icon: ShieldCheck, soon: true },
     { href: "/operations/maintenance", label: "Maintenance", icon: Wrench, soon: true },
   ] },

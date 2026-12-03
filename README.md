@@ -57,6 +57,10 @@ npm run insights:run -- demo          # VERBOSE=1 also lists the insights
 npm run briefing -- demo              # add --email to send it
 ```
 
+## Operations: Utilization, Fuel & Idle, Detention
+
+Operations → Utilization counts each truck's days moving, waiting, without a driver and in the shop, with miles and revenue per truck per week and hours-of-service use, from `fact_truck_day` (built with `fact_load`; `src/metrics/truck-days.ts`). Fuel & Idle shows idle hours and their cost, fuel economy by model and truck, and the price paid for diesel against the fleet's own purchases in the same week and EIA region, by driver and fuel-stop chain, with card anomalies. Detention shows time on site, detention earned under each customer's terms and how much was billed, by facility and customer. The figures come from `src/metrics/operations.ts`; the idle, MPG, fuel-price and unbilled-detention detectors (`src/insights/operations-detectors.ts`) use the same functions. These modules need ELD days, fuel-card transactions and stop times; without them the pages say what to connect.
+
 ## Ask (Copilot)
 
 Ask answers questions in plain language from the same metrics as the dashboards (`src/ai/copilot/`). Claude calls a small set of tools over the metrics layer (`query_metrics`, `search_entities`, `get_entity`, `list_insights`, `list_metrics`, `report_unanswerable`); the server picks the organisation for every call, builds the tables and charts from the tool results, and stores each answer with the steps behind it. Questions it cannot answer are logged under Settings → Copilot. It needs `ANTHROPIC_API_KEY`; limits are set with `COPILOT_MONTHLY_TOKENS` and `COPILOT_DAILY_QUESTIONS`.

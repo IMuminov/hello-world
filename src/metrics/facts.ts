@@ -26,7 +26,9 @@
  * - Maintenance and tires: when the organisation has maintenance records, each truck's spend in a month is
  *   spread over its loads that month by miles (tires are included in the records); otherwise cost-model rates.
  * - Fixed cost: cost-model fixed cost per truck-day × truck-days.
- * - Detention: per stop, hours beyond the customer's free time (cost-model default when not set) × its rate.
+ * - Detention: per stop, hours beyond the customer's free time (cost-model default when not set) × its rate. The clock
+ *   starts at arrival, or at the appointment time when the truck arrived early (shippers do not owe detention for
+ *   a truck that came before its appointment).
  * - Repositioning (PLAN.md 5.4): the empty miles and waiting before a load's pickup are charged to that load above.
  *   run_days is pickup to delivery; the rest of truck_days is the time before pickup. reposition_in_cents is what that
  *   cost the load: variable cost × empty miles ÷ total miles, plus fixed cost × days before pickup ÷ truck-days.
@@ -38,6 +40,7 @@ import { sql } from "drizzle-orm";
 import type { Tx } from "@/db/client";
 import { costModels } from "@/db/schema";
 import { desc, eq } from "drizzle-orm";
+import { rebuildTruckDays } from "./truck-days";
 import { costModelSchema, DEFAULT_COST_MODEL, fixedCentsPerDay, parseCostModel, type CostModel } from "./cost-model";
 
 export async function getCostModel(tx: Tx, orgId: string): Promise<CostModel> {
@@ -71,7 +74,7 @@ export async function costModelHistory(tx: Tx, orgId: string, limit = 10) {
 const roadMilesSql = (lat1: string, lon1: string, lat2: string, lon2: string) =>
   `round((2 * 3958.8 * asin(sqrt(power(sin(radians(${lat2} - ${lat1}) / 2), 2) + cos(radians(${lat1})) * cos(radians(${lat2})) * power(sin(radians(${lon2} - ${lon1}) / 2), 2)))) * 1.17 + 4)`;
 
-export async function rebuildFacts(tx: Tx, orgId: string, model?: CostModel): Promise<{ loads: number; ms: number }> {
+export async function rebuildFacts(tx: Tx, orgId: string, model?: CostModel): Promise<{ loads: number; truckDays: number; ms: number }> {
   const t0 = Date.now();
   const m = model ?? (await getCostModel(tx, orgId));
   /** Numeric cost-model values are validated by zod; inlined as literals so Postgres types them as numbers. */
@@ -182,8 +185,8 @@ export async function rebuildFacts(tx: Tx, orgId: string, model?: CostModel): Pr
     ),
     det as (
       select s.load_id,
-        sum(greatest(0, extract(epoch from (s.departed_at - s.arrived_at)) / 3600 - coalesce(c.detention_free_hours, ${p.freeHours}))) as hours,
-        sum(greatest(0, extract(epoch from (s.departed_at - s.arrived_at)) / 3600 - coalesce(c.detention_free_hours, ${p.freeHours})) * coalesce(c.detention_rate_cents, ${p.detRate})) as potential,
+        sum(greatest(0, extract(epoch from (s.departed_at - greatest(s.arrived_at, coalesce(s.appt_start, s.arrived_at)))) / 3600 - coalesce(c.detention_free_hours, ${p.freeHours}))) as hours,
+        sum(greatest(0, extract(epoch from (s.departed_at - greatest(s.arrived_at, coalesce(s.appt_start, s.arrived_at)))) / 3600 - coalesce(c.detention_free_hours, ${p.freeHours})) * coalesce(c.detention_rate_cents, ${p.detRate})) as potential,
         count(*) filter (where s.appt_end is not null and s.arrived_at is not null) as appt_stops,
         count(*) filter (where s.appt_end is not null and s.arrived_at is not null and s.arrived_at <= s.appt_end) as on_time,
         sum(extract(epoch from (s.departed_at - s.arrived_at)) / 3600) filter (where s.stop_type = 'pickup') as pu_dwell,
@@ -299,5 +302,6 @@ export async function rebuildFacts(tx: Tx, orgId: string, model?: CostModel): Pr
     left join mkt mk on mk.dest_market is not distinct from p.dest_market
     cross join fleet fl
   `);
-  return { loads: (result as unknown as { count?: number }).count ?? 0, ms: Date.now() - t0 };
+  const truckDays = await rebuildTruckDays(tx, orgId);
+  return { loads: (result as unknown as { count?: number }).count ?? 0, truckDays, ms: Date.now() - t0 };
 }

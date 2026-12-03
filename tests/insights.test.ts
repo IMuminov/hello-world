@@ -3,8 +3,8 @@
  *
  * "Done when" (PLAN.md section 15): the planted stories detectable from available data appear as insights with
  * reasonable dollar estimates and no obvious false positives, and a briefing email arrives with every number
- * traceable. Stories 1, 2, 3, 8, 9 and 10 are detectable from loads, invoices and Data Health; 4 to 7 need ELD, MPG,
- * fuel-stop and detention detectors (M6).
+ * traceable. Stories 1, 2, 3, 8, 9 and 10 are detectable from loads, invoices and Data Health; 4 to 7 come from the
+ * ELD, fuel-purchase and stop-time detectors added in M6 (tests/operations.test.ts covers their figures).
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, eq, sql } from "drizzle-orm";
@@ -86,6 +86,41 @@ describe("planted stories become insights", () => {
     expect((a.evidence as { oneOff?: boolean }).oneOff).toBe(true);
   });
 
+  it("story 4: the high-idle trucks, as one insight naming exactly those trucks", async () => {
+    const i = await byFp("idle_outlier:trucks");
+    expect(i).toBeDefined();
+    const units = ds.trucks.filter((t) => ds.stories.highIdleTruckIds.includes(t.id)).map((t) => t.unitNumber);
+    const facts = (i!.evidence as { facts: { label: string }[] }).facts;
+    const named = facts.map((f) => /^Truck (\S+)/.exec(f.label)?.[1]).filter(Boolean);
+    expect(named.sort()).toEqual(units.sort());
+    expect(i!.monthlyImpactCents!).toBeGreaterThan(10_000);
+  });
+
+  it("story 5: the Harlan HX-400 model's fuel economy, with its rising repair cost, and no single truck flagged", async () => {
+    const i = await byFp(`mpg_outlier:model:${ds.stories.poorModel.make} ${ds.stories.poorModel.model}`);
+    expect(i).toBeDefined();
+    expect(i!.summary).toMatch(/repairs/);
+    const mpg = (await active()).filter((x) => x.detector === "mpg_outlier");
+    expect(mpg).toHaveLength(1);
+  });
+
+  it("story 6: the two detention facilities, and no other facility", async () => {
+    const det = (await active()).filter((x) => x.detector === "unbilled_detention");
+    expect(det.map((x) => x.entityId).sort()).toEqual([...ds.stories.detentionFacilityIds].sort());
+    for (const x of det) expect(x.title).toMatch(/never billed/);
+  });
+
+  it("story 7: the drivers who buy expensive fuel, and no other driver", async () => {
+    const i = await byFp("fuel_overpayment:drivers");
+    expect(i).toBeDefined();
+    const names = ds.drivers.filter((d) => ds.stories.expensiveFuelDriverIds.includes(d.id)).map((d) => d.name);
+    const raw = (i!.evidence as { raw: { drivers: number } }).raw;
+    // Drivers of the story who bought enough fuel in the window are named; no one else is.
+    const flagged = names.filter((n) => i!.summary.includes(n));
+    expect(flagged.length).toBe(raw.drivers);
+    expect(flagged.length).toBeGreaterThanOrEqual(2);
+  });
+
   it("story 10: messy data is a data-gap risk flag with no dollar figure", async () => {
     const i = await byFp("data_health:health");
     expect(i).toBeDefined();
@@ -97,8 +132,8 @@ describe("planted stories become insights", () => {
 describe("no obvious false positives, and reasonable dollar estimates", () => {
   it("raises a short list, every figure positive and well below monthly revenue", async () => {
     const all = await active();
-    expect(all.length).toBeGreaterThanOrEqual(7);
-    expect(all.length).toBeLessThanOrEqual(12);
+    expect(all.length).toBeGreaterThanOrEqual(11);
+    expect(all.length).toBeLessThanOrEqual(17);
     const r = await withOrg(ctx(), (tx) => queryMetrics(tx, { metrics: ["revenue"], dateRange: { from: "2026-03-03", to: "2026-05-31" } }));
     const monthlyRevenue = (r.rows[0]!.values.revenue! * 30.4) / 90;
     for (const i of all) {

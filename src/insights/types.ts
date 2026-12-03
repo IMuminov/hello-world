@@ -9,7 +9,7 @@ import type { MetricValues } from "@/metrics/query";
 export type Severity = "low" | "medium" | "high";
 export type Confidence = "low" | "medium" | "high";
 export type Category = "profitability" | "lanes" | "customers" | "utilization" | "fuel" | "detention" | "data";
-export type EntityType = "lane" | "customer" | "truck" | "driver" | "dispatcher" | "market" | "fleet";
+export type EntityType = "lane" | "customer" | "truck" | "driver" | "dispatcher" | "market" | "fleet" | "facility" | "model";
 
 /** One line of evidence: a figure, and what it is compared with. Values are already formatted for display. */
 export type EvidenceFact = { label: string; value: string; compare?: string };

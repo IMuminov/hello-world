@@ -1,7 +1,7 @@
 /**
- * The detector library (PLAN.md section 9), first set: detectors that run on load data, invoices and the Data
- * Health Check, i.e. what a carrier has after importing a load export and a fuel-card file. Fuel, idle, MPG and
- * detention detectors need ELD and stop data and arrive with those modules (M6).
+ * The detector library (PLAN.md section 9). This file: detectors that run on load data, invoices and the Data
+ * Health Check, i.e. what a carrier has after importing a load export and a fuel-card file. Idle, MPG, fuel-price
+ * and detention detectors need ELD, fuel and stop data and live in operations-detectors.ts (M6).
  *
  * Every detector reads through the metrics layer (queryMetrics and the M3 helpers built on it), so the figures in an
  * insight are the ones the Profitability and Lanes pages show for the same window. Rules shared by all:
@@ -17,15 +17,13 @@ import { customerPayments, laneNames, marketNames, rateVsSameLanes } from "@/met
 import { destinationValue } from "@/metrics/lanes";
 import { addDays, rangeLabel, type DateRange } from "@/metrics/period";
 import { queryMetrics } from "@/metrics/query";
+import { OPERATIONS_DETECTORS } from "./operations-detectors";
 import { confidenceFor, type Detector, type DetectorContext, type Finding } from "./types";
 
 const ORG = sql.raw("nullif(current_setting('app.org_id', true), '')::uuid");
 
-/** Organisation-relative link to a page, showing the given date range. */
-export function pageLink(path: string, r: DateRange, extra: Record<string, string> = {}) {
-  const qs = new URLSearchParams({ period: "custom", from: r.from, to: r.to, ...extra });
-  return `${path}?${qs}`;
-}
+import { pageLink } from "./links";
+export { pageLink };
 const windowText = (r: DateRange) => rangeLabel("custom", r);
 const signedMoney = (c: number) => (c < 0 ? `−${fmtMoney(-c)}` : fmtMoney(c));
 // Below half a cent a mile rounds to $0.00: no sign, so it never reads "−$0.00".
@@ -557,5 +555,8 @@ const dataHealth: Detector = {
   },
 };
 
-export const DETECTORS: Detector[] = [laneRoundTrip, trapMarket, underpricedCustomer, slowPayer, deadheadOutlier, kpiAnomaly, customerConcentration, dataHealth];
+export const DETECTORS: Detector[] = [
+  laneRoundTrip, trapMarket, underpricedCustomer, slowPayer, deadheadOutlier, kpiAnomaly, customerConcentration, dataHealth,
+  ...OPERATIONS_DETECTORS,
+];
 export const DETECTOR_BY_KEY = new Map(DETECTORS.map((d) => [d.key, d]));

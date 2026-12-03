@@ -304,6 +304,8 @@ Ask questions in plain language ("Which five customers had the worst margin per 
 - **Unbilled detention estimate:** dwell beyond free time × the customer's detention rate, compared with accessorials actually invoiced. This is usually a quick, concrete dollar figure and a good early proof of value.
 - Facility ranking: the worst shippers and receivers by hours lost.
 
+**As built (M6, operations modules).** `fact_truck_day` (src/metrics/truck-days.ts) holds one row per truck per day with its status: moving (10+ ELD miles, or between a load's pickup and delivery without an ELD), shop (unplanned repair that day), no driver (the latest load's driver has left) or idle. HOS utilization is driving hours ÷ 8.75 available hours (70 in 8 days) per day with a driver. Fuel prices are benchmarked against the median the carrier itself paid that week in the same EIA region (PADD), which works before any public data is connected; EIA retail is shown beside it once `diesel_prices` is loaded. Truck MPG outliers are judged on driving MPG (idle fuel removed at the cost model's burn rate) against the same model, so idling is not counted twice. The detention clock starts at arrival or at the appointment, whichever is later. Pages: Operations → Utilization, Fuel & Idle, Detention; the figures come from src/metrics/operations.ts.
+
 ### 5.10 Driver Scorecards and Retention (phase 2–3)
 
 - Per driver: miles, revenue, margin, MPG, idle, on-time, safety events, HOS violations, home-time pattern.

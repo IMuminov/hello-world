@@ -24,7 +24,7 @@ import { generateDemo, summarize, type DemoDataset, type DemoOptions } from "./g
 
 /** Tenant tables cleared before a re-seed, children first. */
 const DEMO_TABLES = [
-  "fact_load", "messages", "conversations", "briefings", "insights", "data_quality_runs", "unanswered_questions", "ai_usage",
+  "fact_load", "fact_truck_day", "messages", "conversations", "briefings", "insights", "data_quality_runs", "unanswered_questions", "ai_usage",
   "invoices", "expenses", "load_charges", "load_stops", "loads", "fuel_transactions", "telematics_daily", "hos_daily",
   "safety_events", "maintenance_events", "entity_links", "raw_records", "import_batches", "column_mappings",
   "facilities", "customers", "drivers", "trailers", "trucks",

@@ -701,6 +701,36 @@ export const factLoad = pgTable(
   ],
 );
 
+/**
+ * One row per truck per calendar day, from the truck's first activity to the organisation's last data day (Fleet
+ * Utilization, PLAN.md 5.7). Built with fact_load by src/metrics/truck-days.ts, which documents each column.
+ */
+export const factTruckDay = pgTable(
+  "fact_truck_day",
+  {
+    orgId: orgId(),
+    truckId: uuid("truck_id").notNull().references(() => trucks.id, { onDelete: "cascade" }),
+    day: date("day").notNull(),
+    weekStart: date("week_start").notNull(),
+    monthStart: date("month_start").notNull(),
+    /** moving | idle | no_driver | shop */
+    status: text("status").notNull(),
+    hasEld: boolean("has_eld").notNull().default(false),
+    eldMiles: doublePrecision("eld_miles"),
+    engineHours: doublePrecision("engine_hours"),
+    idleHours: doublePrecision("idle_hours"),
+    fuelUsedGallons: doublePrecision("fuel_used_gallons"),
+    loadMiles: doublePrecision("load_miles").notNull().default(0),
+    loadsDelivered: integer("loads_delivered").notNull().default(0),
+    revenueCents: bigint("revenue_cents", { mode: "number" }).notNull().default(0),
+    driverId: uuid("driver_id"),
+    dispatcher: text("dispatcher"),
+    drivingHours: doublePrecision("driving_hours"),
+    onDutyHours: doublePrecision("on_duty_hours"),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.truckId, t.day] }), index("fact_truck_day_org_day_idx").on(t.orgId, t.day)],
+);
+
 export const dataQualityRuns = pgTable("data_quality_runs", {
   id: id(),
   orgId: orgId(),
