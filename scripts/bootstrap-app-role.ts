@@ -13,8 +13,12 @@ if (!url) { console.error("DATABASE_URL_OWNER is not set"); process.exit(1); }
 const sql = postgres(url, { max: 1, onnotice: () => {} });
 try {
   const pw = `'${password.replace(/'/g, "''")}'`;
-  const [{ exists }] = await sql`select exists(select 1 from pg_roles where rolname = 'deepcluster_app') as exists`;
-  await sql.unsafe(`${exists ? "alter" : "create"} role deepcluster_app login nobypassrls password ${pw}`);
+  const rows = await sql<{ exists: boolean }[]>`select exists(select 1 from pg_roles where rolname = 'deepcluster_app') as exists`;
+  const exists = rows[0]?.exists ?? false;
+  // NOBYPASSRLS is the default; only a role that has BYPASSRLS may mention it in ALTER ROLE, so set it on create only.
+  await sql.unsafe(exists
+    ? `alter role deepcluster_app login password ${pw}`
+    : `create role deepcluster_app login nobypassrls password ${pw}`);
   await sql.unsafe(`grant connect on database "${new URL(url).pathname.slice(1)}" to deepcluster_app`);
   console.log("deepcluster_app role ready.");
 } finally {
