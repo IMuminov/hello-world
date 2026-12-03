@@ -9,10 +9,23 @@ import * as schema from "./schema";
 
 const globalForDb = globalThis as unknown as { appSql?: postgres.Sql };
 
+/**
+ * DATABASE_URL, or, on hosts with a single managed database user (Render), the owner URL with the
+ * deepcluster_app role and APP_DB_PASSWORD swapped in (scripts/bootstrap-app-role.ts creates that role).
+ * Building it here percent-encodes the password, which a hand-written URL easily gets wrong.
+ */
 function url() {
   const u = process.env.DATABASE_URL;
-  if (!u) throw new Error("DATABASE_URL is not set");
-  return u;
+  if (u) return u;
+  const owner = process.env.DATABASE_URL_OWNER;
+  const password = process.env.APP_DB_PASSWORD;
+  if (owner && password) {
+    const derived = new URL(owner);
+    derived.username = "deepcluster_app";
+    derived.password = password;
+    return derived.toString();
+  }
+  throw new Error("DATABASE_URL is not set (or set DATABASE_URL_OWNER and APP_DB_PASSWORD to derive it)");
 }
 
 export const appSql = globalForDb.appSql ?? postgres(url(), { max: 10, onnotice: () => {} });

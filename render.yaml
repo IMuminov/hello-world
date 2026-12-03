@@ -16,8 +16,7 @@ services:
         fromDatabase: { name: deepcluster-db, property: connectionString }
       - key: APP_DB_PASSWORD
         generateValue: true
-      - key: DATABASE_URL        # set by hand after first deploy: same as DATABASE_URL_OWNER but user deepcluster_app and APP_DB_PASSWORD
-        sync: false
+      # DATABASE_URL is not set: src/db/client.ts derives it from DATABASE_URL_OWNER and APP_DB_PASSWORD.
       - key: BETTER_AUTH_SECRET
         generateValue: true
       - key: CREDENTIALS_ENCRYPTION_KEY
