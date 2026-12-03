@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 const TABS = [
   ["cost-model", "Cost model"],
   ["team", "Team"],
+  ["copilot", "Copilot"],
   ["access", "Deep Cluster access"],
   ["organization", "Organisation"],
   ["audit", "Activity log"],

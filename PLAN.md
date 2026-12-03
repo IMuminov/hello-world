@@ -277,6 +277,14 @@ Answers the question the business plan itself raised: *which cities should the t
 
 Ask questions in plain language ("Which five customers had the worst margin per mile last quarter?", "Why did cost per mile go up in October?"). Answers include the numbers, a small chart or table, and links to the underlying screens. Design in section 10.2.
 
+**As built (M5).**
+- **Ask** (src/app/[org]/ask): conversations private to the person who asked, with the history in a sidebar; suggested questions on a new conversation; each answer shows its text, up to four tables or charts built by the server from the tool results (line chart for trends, horizontal bars for comparisons, always with the exact numbers in a table), "Open in …" links to the Explorer, Destinations or Loads screen for the same period, and "How I got this" (the tool calls behind it). Answers arrive in one piece after 10–30 seconds; they are not streamed yet.
+- **Tools** (src/ai/copilot/tools.ts): `query_metrics` (any metrics, up to two dimensions, filters, a preset or from/to period, compare with the period before or a year before, sort, limit, minimum loads, and how to display the result), `search_entities`, `get_entity`, `list_insights`, `list_metrics` and `report_unanswerable`. Presets (last week, month, quarter, 90 days, 12 months, month and year to date, all data) are anchored to the latest delivery date, as on the dashboards. Values reach the model formatted exactly as the dashboards show them, and it is told to copy them, not compute new ones. Rankings default to the Explorer's minimum loads (lanes 5, customers 3). Driver pay by driver is refused for members and viewers, as on the driver pages.
+- **Loop** (src/ai/copilot/agent.ts): at most eight model calls per question; model from `AI_MODEL_MAIN` at medium effort, with the server-side refusal fallback on models that support it. The instructions and metric catalogue are cached; the company name, data dates and the role of the person asking follow them.
+- **Storage** (src/ai/copilot/conversations.ts): `messages` keeps each answer with its result blocks and tool trace; `ai_usage` records every model call (feature `copilot`); `unanswered_questions` records what the copilot could not answer and what it would need, listed in Settings → Copilot with this month's usage.
+- **Limits:** 3 million tokens per organisation per calendar month and 60 questions per person in any 24 hours (`COPILOT_MONTHLY_TOKENS`, `COPILOT_DAILY_QUESTIONS`; an organisation's settings can override both).
+- **Evaluation set** (src/ai/copilot/eval.ts): 19 questions on the demo carrier, from single KPIs to rankings, "why" questions, named customers, the top insight and two questions it must decline. Expected figures come from the metrics layer and must appear exactly in the answer. Each case has a reference tool plan that the main CI replays through the real loop and tools without a model; `npm run copilot:eval` runs the set against Claude, nightly in CI (.github/workflows/copilot-eval.yml) when the `ANTHROPIC_API_KEY` secret is set, failing below 90%.
+
 ### 5.7 Fleet Utilization (phase 2, needs ELD data)
 
 - Miles and revenue per truck per week; days idle; trucks without a driver.
@@ -561,6 +569,7 @@ Use the Claude API. Check the current API documentation for model IDs, pricing a
 - Answers render as text plus a typed result block (table or chart specification) and "open in Explorer" links.
 - If a question cannot be answered with the available metrics, say so and log it. That log is the roadmap for new metrics.
 - A read-only SQL tool restricted to the fact views may be added later for internal operators only.
+- Tests (tests/copilot.test.ts) include the cross-tenant prompt-injection case: organisation A imports a customer whose name tells the model to read organisation B, and a scripted model that obeys every instruction it can is run. Passing an `org_id` is rejected, B's ids return nothing, and no B data reaches the model; row-level security would stop a tool that forgot to filter.
 
 ### 10.3 Other uses
 

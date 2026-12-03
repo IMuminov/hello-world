@@ -799,14 +799,18 @@ export const notificationPrefs = pgTable(
   (t) => [primaryKey({ columns: [t.orgId, t.userId] })],
 );
 
-export const conversations = pgTable("conversations", {
-  id: id(),
-  orgId: orgId(),
-  userId: text("user_id").notNull(),
-  title: text("title"),
-  createdAt: createdAt(),
-  updatedAt: updatedAt(),
-});
+export const conversations = pgTable(
+  "conversations",
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text("user_id").notNull(),
+    title: text("title"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+  },
+  (t) => [index("conversations_org_user_idx").on(t.orgId, t.userId, t.updatedAt)],
+);
 
 export const messages = pgTable(
   "messages",
@@ -823,13 +827,22 @@ export const messages = pgTable(
   (t) => [index("messages_conv_idx").on(t.conversationId, t.createdAt)],
 );
 
-export const unansweredQuestions = pgTable("unanswered_questions", {
-  id: id(),
-  orgId: orgId(),
-  question: text("question").notNull(),
-  reason: text("reason"),
-  createdAt: createdAt(),
-});
+/** Questions the copilot could not answer with the metrics it has (PLAN.md 10.2): the roadmap for new metrics. */
+export const unansweredQuestions = pgTable(
+  "unanswered_questions",
+  {
+    id: id(),
+    orgId: orgId(),
+    question: text("question").notNull(),
+    reason: text("reason"),
+    /** What would be needed to answer it (a metric, dimension or data source), as the copilot put it. */
+    missing: text("missing"),
+    userId: text("user_id"),
+    conversationId: uuid("conversation_id").references(() => conversations.id, { onDelete: "set null" }),
+    createdAt: createdAt(),
+  },
+  (t) => [index("unanswered_org_idx").on(t.orgId, t.createdAt)],
+);
 
 export const aiUsage = pgTable(
   "ai_usage",

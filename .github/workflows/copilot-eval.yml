@@ -1,0 +1,49 @@
+# Copilot evaluation set against Claude (PLAN.md 10.4). Nightly, to control cost, and on demand.
+# A copilot change that lowers accuracy below 90% does not ship. Needs the ANTHROPIC_API_KEY repository secret;
+# without it the job is skipped (the evaluation set is still replayed without a model in the main CI tests).
+name: Copilot evaluation
+on:
+  schedule:
+    - cron: "17 7 * * *"
+  workflow_dispatch:
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      DATABASE_URL_OWNER: postgres://deepcluster_owner:owner_password@localhost:5432/deepcluster
+      DATABASE_URL: postgres://deepcluster_app:app_password@localhost:5432/deepcluster
+      PGPASSWORD: postgres
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - name: Check for an API key
+        id: key
+        run: echo "present=${{ env.ANTHROPIC_API_KEY != '' }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.key.outputs.present == 'true'
+      - uses: actions/setup-node@v4
+        if: steps.key.outputs.present == 'true'
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.key.outputs.present == 'true'
+        run: |
+          npm ci
+          psql -h localhost -U postgres -f src/db/sql/00_roles.sql
+          npm run db:migrate
+          npm run demo:seed
+          npm run copilot:eval -- demo --json copilot-eval.json
+      - uses: actions/upload-artifact@v4
+        if: always() && steps.key.outputs.present == 'true'
+        with:
+          name: copilot-eval
+          path: copilot-eval.json
