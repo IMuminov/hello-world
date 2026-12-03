@@ -260,6 +260,19 @@ Answers the question the business plan itself raised: *which cities should the t
 - **Insights inbox:** sort by impact; mark as acknowledged, done or dismissed, with a reason. Dismissals feed back into detector thresholds.
 - **Weekly Briefing:** a one-page summary written by the language model from that week's insights and KPI movements, delivered in-app and by email every Monday morning. This is the feature the owner will actually read; treat it as the product's front door.
 
+**As built (M4).**
+- **Detectors** (src/insights/detectors.ts) run on the last 90 days to the latest delivery date, through queryMetrics and the M3 helpers, so their figures match the Profitability and Lanes pages. Monthly impact = window total × 30.4 / 90.
+  - Unprofitable lane: at least 20 loads; round-trip margin per mile below zero, or more than 30¢/mi below the per-load margin and below the fleet's. Impact: (fleet round-trip margin per mile − the lane's) × its round-trip miles. At most five lanes.
+  - Trap market: the Destinations rule (cost after delivery at least 1.5× the fleet's, 10 deliveries). Impact: the extra cost.
+  - Underpriced customer: at least 20 loads, paying more than 5% below other customers on the same lanes, with at least 30% of its miles comparable. Impact: revenue on comparable lanes × the gap.
+  - Slow payer: at least five paid invoices, at least 15 days past terms on average, not improving. Impact: extra receivables × 10% a year.
+  - Empty-miles outlier: dispatchers (100 loads) at least 1.35× the fleet's share and 4 points above it; trucks (15 loads) at least 1.6× and 6 points above, only when their main dispatcher is not flagged. Impact: excess empty miles × fleet variable cost per mile.
+  - KPI anomaly: each of the last 12 whole months against the median of the others, needing 3 scaled median absolute deviations and a material change (cost or revenue per mile 6%, empty miles 3 points). Dollar figure (one month, marked as one-off) only for the last three months.
+  - Customer concentration (above 25% of revenue) and data gap (serious Data Health findings) are risk flags with no dollar figure.
+- **Lifecycle** (src/insights/engine.ts): fingerprint `detector:key`; runs never change a user's status, except that a dismissed insight reopens when its impact reaches 1.5× (and $500 more than) its impact at dismissal. Each "too small" or "not a problem" dismissal in 180 days raises that detector's threshold by half, up to 4×. Insights a run no longer finds get `resolved_at`. Done insights keep being measured: savings realised = impact when marked done − impact now.
+- **Briefing** (src/ai/briefing.ts, briefing-content.ts): the latest complete Monday–Sunday week against the week before; a figure counts as traceable when the same number (ignoring separators and trailing zeros) appears in the snapshot. The model gets one retry naming the invented figures, then the template writes it. One briefing per organisation and week. Emailed once to members who have not opted out (notification_prefs); the demo's are never emailed.
+- **Schedule** (src/jobs): pg-boss with an hourly tick; insights from 03:00 and briefings Monday 06:00 (catching up until the end of Tuesday) in each organisation's time zone; queues are exclusive per organisation.
+
 ### 5.6 Copilot (MVP, after the briefing)
 
 Ask questions in plain language ("Which five customers had the worst margin per mile last quarter?", "Why did cost per mile go up in October?"). Answers include the numbers, a small chart or table, and links to the underlying screens. Design in section 10.2.

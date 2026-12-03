@@ -18,6 +18,8 @@ import { systemDb, systemSql } from "@/db/system";
 import { DEFAULT_COST_MODEL } from "@/metrics/cost-model";
 import { runHealthCheck } from "@/ingest/health";
 import { rebuildFacts } from "@/metrics/facts";
+import { runInsights } from "@/insights/engine";
+import { generateBriefing } from "@/ai/briefing";
 import { generateDemo, summarize, type DemoDataset, type DemoOptions } from "./generate";
 
 /** Tenant tables cleared before a re-seed, children first. */
@@ -60,7 +62,7 @@ export async function ensureDemoOrg(ds: Pick<DemoDataset, "org">, slug = "demo")
   return org!;
 }
 
-export async function seedDemo(ds: DemoDataset, opts: { slug?: string } = {}) {
+export async function seedDemo(ds: DemoDataset, opts: { slug?: string; briefing?: boolean } = {}) {
   const org = await ensureDemoOrg(ds, opts.slug);
   const orgId = org.id;
   const sql = systemSql;
@@ -128,7 +130,11 @@ export async function seedDemo(ds: DemoDataset, opts: { slug?: string } = {}) {
   const facts = await withOrg({ orgId }, (tx) => rebuildFacts(tx, orgId));
   // The demo's Data Health page shows the planted data problems (story 10), as a customer's would after an import.
   const health = await withOrg({ orgId }, (tx) => runHealthCheck(tx, orgId, { today: ds.end.toISOString().slice(0, 10) }));
-  return { orgId, facts, health: health.score };
+  // Insights and a first briefing, so the demo's Insights and Briefings pages are filled in (M4). The briefing uses
+  // Claude when ANTHROPIC_API_KEY is set and the template otherwise; opts.briefing === false skips it.
+  const insightRun = await withOrg({ orgId }, (tx) => runInsights(tx, orgId, { trigger: "seed" }));
+  if (opts.briefing !== false) await withOrg({ orgId }, (tx) => generateBriefing(tx, orgId, ds.org.name));
+  return { orgId, facts, health: health.score, insights: insightRun.found };
 }
 
 function parseArgs(argv: string[]): DemoOptions {
@@ -148,7 +154,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     const ds = generateDemo(parseArgs(process.argv.slice(2)));
     console.log("Generated", summarize(ds));
     const r = await seedDemo(ds);
-    console.log(`Seeded demo organisation ${r.orgId}; built ${r.facts.loads} fact rows in ${r.facts.ms} ms; data health ${r.health}/100. Total ${((Date.now() - t0) / 1000).toFixed(1)} s.`);
+    console.log(`Seeded demo organisation ${r.orgId}; built ${r.facts.loads} fact rows in ${r.facts.ms} ms; data health ${r.health}/100; ${r.insights} insights. Total ${((Date.now() - t0) / 1000).toFixed(1)} s.`);
     process.exit(0);
   })().catch((e) => {
     console.error(e);
