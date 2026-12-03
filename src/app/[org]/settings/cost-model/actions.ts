@@ -6,6 +6,7 @@ import { can } from "@/lib/permissions";
 import { requireOrg } from "@/lib/tenant";
 import { COST_MODEL_FIELDS, costModelSchema, DEFAULT_COST_MODEL, fromFormValue, type CostModel } from "@/metrics/cost-model";
 import { getCostModel, saveCostModel } from "@/metrics/facts";
+import { runInsights } from "@/insights/engine";
 
 type State = { ok?: string; error?: string } | null;
 
@@ -26,6 +27,8 @@ async function save(slug: string, build: (current: CostModel) => CostModel | str
     const changed = COST_MODEL_FIELDS.filter((f) => current[f.key] !== parsed.data[f.key]).map((f) => ({ field: f.key, from: current[f.key], to: parsed.data[f.key] }));
     if (!changed.length) return { ok: "Nothing changed." };
     const r = await saveCostModel(tx, ctx.org.id, parsed.data, ctx.userName);
+    // Insight dollar figures rest on the same margins, so refresh them with the facts.
+    await runInsights(tx, ctx.org.id, { trigger: "cost_model" });
     return { ok: `Saved. Margins on ${r.loads.toLocaleString("en-US")} loads were recalculated in ${((Date.now() - t0) / 1000).toFixed(1)} s.`, changed };
   });
   if ("changed" in result && result.changed) {

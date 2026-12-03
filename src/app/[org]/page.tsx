@@ -4,10 +4,11 @@
  * mover opens the loads behind it.
  */
 import Link from "next/link";
-import { and, desc, eq } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import { ArrowDownRight, ArrowUpRight, Info } from "lucide-react";
 import { withOrg } from "@/db/client";
 import { insights } from "@/db/schema";
+import { activeWhere, impactText } from "@/insights/display";
 import { Kpi } from "@/components/app/kpi";
 import { hrefWith, PeriodPicker } from "@/components/app/period-picker";
 import { TrendChart, type TrendPoint } from "@/components/charts/trend-chart";
@@ -80,8 +81,8 @@ async function load(orgId: string, userId: string, sp: SP) {
     const open = await tx
       .select()
       .from(insights)
-      .where(and(eq(insights.orgId, orgId), eq(insights.status, "open")))
-      .orderBy(desc(insights.monthlyImpactCents))
+      .where(activeWhere(orgId))
+      .orderBy(sql`${insights.monthlyImpactCents} desc nulls last`)
       .limit(5);
 
     return { cov, period, kpis: kpis.rows[0]!, trend: trend.rows, movers: topByKind, open };
@@ -206,18 +207,20 @@ export default async function Overview({ params, searchParams }: { params: Promi
         <CardBody>
           {open.length === 0 ? (
             <p className="text-sm text-muted">
-              No open insights yet. The Insight Engine will look for unprofitable lanes, underpriced customers, empty miles and fuel
-              overspend, and list each finding here with its cost in dollars and a recommended action.
+              No open insights. The Insight Engine checks every night for unprofitable lanes, trap markets, underpriced and slow-paying
+              customers, high empty miles and unusual months, and lists each finding here with its cost in dollars and a recommended action.
             </p>
           ) : (
             <ul className="divide-y divide-border">
               {open.map((i) => (
-                <li key={i.id} className="flex items-start justify-between gap-4 py-2 text-sm">
-                  <div>
-                    <p className="font-medium">{i.title}</p>
-                    <p className="text-muted">{i.action}</p>
-                  </div>
-                  <span className="num whitespace-nowrap font-medium">{i.monthlyImpactCents ? `${fmtMoney(i.monthlyImpactCents)}/mo` : ""}</span>
+                <li key={i.id}>
+                  <Link href={`${base}/insights/${i.id}`} className="flex items-start justify-between gap-4 py-2 text-sm hover:text-brand">
+                    <div>
+                      <p className="font-medium">{i.title}</p>
+                      <p className="text-muted">{i.action}</p>
+                    </div>
+                    <span className="num whitespace-nowrap font-medium">{impactText(i, true)}</span>
+                  </Link>
                 </li>
               ))}
             </ul>

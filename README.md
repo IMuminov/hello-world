@@ -46,6 +46,17 @@ Every KPI is defined once in `src/metrics/definitions.ts` (SQL over `fact_load`)
 
 Profitability → Lanes, Customers, Trucks, Drivers and Dispatchers show the same margin model by each dimension, with plain-language flags, CSV export and a detail page per row (`src/metrics/explorer.ts`). Lanes also has Destinations, a Network map and a Load evaluator (`src/metrics/lanes.ts`). Round-trip margin counts what it cost to get the truck to its next load after delivering; `src/metrics/facts.ts` explains how. Settings → Cost model changes the assumed costs and recalculates every margin; `npm run facts:rebuild` rebuilds facts for every organisation from the command line.
 
+## Insights and the Weekly Briefing
+
+The Insight Engine (`src/insights/`) runs a library of detectors over the last 90 days and keeps one insight per problem, with its evidence, an estimated monthly dollar impact and how it was estimated, a recommended action and a confidence level. Insights lists them with statuses (acknowledge, done, dismiss with a reason). The Weekly Briefing (`src/ai/briefing.ts`) is written from a snapshot of last week's KPIs and the top insights, by Claude when `ANTHROPIC_API_KEY` is set and from a template otherwise; every figure in the text is checked against the snapshot, which is stored with the briefing. Emails go through Resend when `RESEND_API_KEY` is set and are written to the log otherwise.
+
+`npm run worker` runs insights nightly from 03:00 and the briefing on Monday from 06:00 in each organisation's time zone. By hand:
+
+```bash
+npm run insights:run -- demo          # VERBOSE=1 also lists the insights
+npm run briefing -- demo              # add --email to send it
+```
+
 ## Checks
 
 ```bash
