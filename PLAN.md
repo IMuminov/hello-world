@@ -201,6 +201,7 @@ Connects and imports data, and shows the customer what state it is in.
 - **Connections** page: a catalogue of supported systems by category (dispatch/TMS, ELD, fuel card, accounting), a guided set-up for each, and the status, last sync, records received and errors of every connection. Each connection can be set up by the customer or by Deep Cluster on their behalf (section 8.3).
 - **Data Health Check**: completeness by field, duplicates, impossible values (negative miles, deliveries before pickups, 5,000-mile loads), unmatched records (fuel purchase for an unknown truck), date coverage. Produces a 0–100 score and a list of fixes.
 - Every imported row keeps a link to its source file and row number.
+- **Data Health score (as built):** each finding costs up to 15 points if serious, 6 if a warning and 1 if a note, scaled by the share of rows affected (`cap × min(1, 0.25 + 10 × share)`), so a problem in 10% of rows costs the full amount and a single bad row a quarter of it. Tips about data the customer has not connected (fuel, ELD, maintenance) cost nothing. The check runs after every import and is stored in `data_quality_runs`.
 
 ### 5.2 Overview (MVP)
 
@@ -412,6 +413,14 @@ Sources ──► raw_records ──► validate + map ──► canonical table
 3. Preview parsed rows with validation errors highlighted. Nothing is written yet.
 4. Commit. Show counts of created, updated, skipped and rejected rows, with a downloadable error file.
 5. Save the mapping under a source name ("McLeod load export") for reuse.
+
+As built (M2, `src/ingest/`):
+- **Formats:** CSV, TSV and text with the delimiter detected; UTF-8 with a Windows-1252 fallback; .xlsx (the sheet with the most rows). Old .xls is refused with a message to save as .xlsx. Up to 25 MB and 250,000 rows. The header row is found among the first 20 rows, so report titles above it are skipped.
+- **Values:** amounts with currency signs, thousands separators and accounting negatives; dates in month-first, day-first or ISO order, detected per column and changeable in the mapping; named months and Excel serial dates. Times without an offset are read in the organisation's time zone, and the repeated autumn hour resolves to its first occurrence.
+- **Mapping:** header synonyms first; the language model (the fast model, structured output) only fills fields the heuristics left unmapped, and is skipped when no API key is set. A saved mapping is proposed automatically when the file has every column it uses.
+- **Pipeline:** upload stages every row in `raw_records` and the batch is `uploaded`; preview runs the full transformation and matching as a dry run (`mapped`); commit upserts on (org, source, external ID), where source is `file:` plus the source name and the external ID is the load number for loads and the transaction ID (or a hash of the row) for fuel. Re-importing the same file creates and updates nothing. Rows repeated inside a file are skipped and reported. Rejected rows, skipped rows and warnings download as a CSV with the original columns.
+- **Matching:** stored decisions in `entity_links` first, then VIN, exact reference, then normalised reference ("TRK0214" = "Unit 214" = "214"; "ACME FOODS INC" = "Acme Foods") when it gives exactly one match. Load files create the trucks, drivers and customers they name; fuel files never create trucks, and an unknown unit waits on the Data Health page until a user links it, which is remembered for the next import.
+- **Not yet:** imports run inside the request rather than in the background worker (the demo's 38,000-row load file takes about 10 seconds end to end); the original file is not kept in object storage, only its rows in `raw_records`; trailers are matched but not imported from their own file.
 
 Ship ready-made mapping templates for the common TMS exports as real sample files are collected from customers.
 

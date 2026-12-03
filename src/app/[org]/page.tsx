@@ -96,9 +96,9 @@ export default async function Overview({ params, searchParams }: { params: Promi
     return (
       <>
         <PageHeader title="Overview" description={ctx.org.name} />
-        <EmptyState title="No loads yet" action={<Link href="/app?demo=1" className="text-sm font-medium text-brand underline">Explore the demo fleet</Link>}>
-          The Overview fills in as soon as there are loads. Upload a load export from your dispatch system under Data → Imports
-          (available in the next release), or ask us to set it up for you. In the meantime, the demo fleet shows what you will see.
+        <EmptyState title="No loads yet" action={<div className="flex justify-center gap-4"><Link href={`/${slug}/data/imports`} className="text-sm font-medium text-brand underline">Import a load export</Link><Link href="/app?demo=1" className="text-sm font-medium text-brand underline">Explore the demo fleet</Link></div>}>
+          The Overview fills in as soon as there are loads. Upload a load (trip) export from your dispatch system under Data → Imports,
+          or ask us to set it up for you. In the meantime, the demo fleet shows what you will see.
         </EmptyState>
       </>
     );

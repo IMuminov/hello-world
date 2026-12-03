@@ -31,7 +31,7 @@ const GROUPS: Group[] = [
   ] },
   { items: [{ href: "/ask", label: "Ask", icon: MessageSquare }] },
   { label: "Data", items: [
-    { href: "/data/connections", label: "Connections", icon: PlugZap },
+    { href: "/data/connections", label: "Connections", icon: PlugZap, soon: true },
     { href: "/data/imports", label: "Imports", icon: Upload },
     { href: "/data/health", label: "Data Health", icon: HeartPulse },
   ] },

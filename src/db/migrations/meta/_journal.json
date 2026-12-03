@@ -15,6 +15,13 @@
       "when": 1796308707207,
       "tag": "0001_fact_load_cost_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796310718162,
+      "tag": "0002_importer",
+      "breakpoints": true
     }
   ]
 }

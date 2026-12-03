@@ -34,6 +34,10 @@ npm run operator -- you@example.com
 
 `npm run demo:generate` writes the demo carrier's source-shaped files (a TMS load export and a fuel-card export) to `demo/files/`; `npm run demo:seed` loads it into the `demo` organisation and builds its facts. The data is synthetic and contains ten planted problems the product must find (PLAN.md section 14).
 
+## Importing data
+
+Data → Imports takes a CSV or Excel export of loads, fuel purchases, trucks, drivers or expenses: it suggests a column mapping (saved per source, so the next file is one click), previews every row with its problems before anything is written, and commits with idempotent upserts, keeping each original row in `raw_records`. Data → Data Health scores the data 0–100 and lists what to fix. The code is in `src/ingest/`; PLAN.md section 8.2 describes what it handles. Try it with the files from `npm run demo:generate` in a new organisation. Mapping suggestions for unusual headers use the Anthropic API when `ANTHROPIC_API_KEY` is set and work without it.
+
 ## Metrics
 
 Every KPI is defined once in `src/metrics/definitions.ts` (SQL over `fact_load`) and read through `queryMetrics()` in `src/metrics/query.ts`. `fact_load` is built by `src/metrics/facts.ts` from the loads, fuel, ELD and maintenance data plus the organisation's cost model; the header of that file says how each cost is derived and when it counts as actual.

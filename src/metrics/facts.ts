@@ -15,7 +15,8 @@
  * - Truck-days: from the truck's previous delivery (or this pickup) to this delivery, capped by the cost model,
  *   at least 0.25. Waiting for a load and driving empty to it are charged to that load, the same way its empty
  *   miles are.
- * - Fuel: total miles ÷ the truck's MPG × the price the truck paid that month.
+ * - Fuel: total miles ÷ the truck's MPG × the price the truck paid that month. Only diesel purchases count (not
+ *   DEF, reefer fuel or other card items).
  *   MPG, in order of preference: ELD fuel used over the trailing three months; fuel purchases over the trailing
  *   three months; the cost-model default. Values outside the cost model's plausible range are ignored.
  *   Price: the truck's own purchases that month; the fleet's purchases that month; the cost-model default.
@@ -117,11 +118,11 @@ export async function rebuildFacts(tx: Tx, orgId: string, model?: CostModel): Pr
     ),
     fp as (
       select truck_id, date_trunc('month', (txn_at at time zone (select tz from org))::date)::date as mon, sum(gallons) as gal, sum(amount_cents) as amt
-      from fuel_transactions where org_id = ${p.org} and truck_id is not null and coalesce(product, 'diesel') <> 'def' group by 1, 2
+      from fuel_transactions where org_id = ${p.org} and truck_id is not null and coalesce(product, 'diesel') = 'diesel' group by 1, 2
     ),
     fleet_price as (
       select date_trunc('month', (txn_at at time zone (select tz from org))::date)::date as mon, sum(amount_cents)::float8 / nullif(sum(gallons), 0) as ppg
-      from fuel_transactions where org_id = ${p.org} and coalesce(product, 'diesel') <> 'def' group by 1
+      from fuel_transactions where org_id = ${p.org} and coalesce(product, 'diesel') = 'diesel' group by 1
     ),
     -- One row per truck-month with load miles, ELD miles and fuel, and fuel purchases; trailing three-month MPG.
     tmon as (

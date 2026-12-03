@@ -477,8 +477,13 @@ export const expenses = pgTable(
     loadId: uuid("load_id").references(() => loads.id, { onDelete: "set null" }),
     description: text("description"),
     source: text("source").notNull().default("manual"),
+    externalId: text("external_id"),
+    rawRecordId: bigint("raw_record_id", { mode: "number" }),
   },
-  (t) => [index("expenses_org_date_idx").on(t.orgId, t.expenseDate)],
+  (t) => [
+    index("expenses_org_date_idx").on(t.orgId, t.expenseDate),
+    uniqueIndex("expenses_org_source_ext_uq").on(t.orgId, t.source, t.externalId),
+  ],
 );
 
 export const invoices = pgTable(
@@ -537,16 +542,25 @@ export const importBatches = pgTable(
     integrationId: uuid("integration_id").references(() => integrations.id, { onDelete: "set null" }),
     sourceName: text("source_name").notNull(),
     entity: text("entity").notNull(), // loads | fuel | trucks | drivers | expenses
+    /** Canonical `source` written on the rows this batch creates, e.g. "file:mcleod-load-export". */
+    source: text("source"),
     fileName: text("file_name"),
     fileSize: integer("file_size"),
+    /** Column headers as read from the file, in order. */
+    headers: jsonb("headers").$type<string[]>(),
+    /** How the file was read: format, delimiter, sheet, header row. */
+    detected: jsonb("detected").$type<Record<string, unknown>>(),
     mapping: jsonb("mapping").$type<Record<string, unknown>>(),
-    status: text("status").notNull().default("uploaded"), // uploaded | previewed | committed | failed
+    /** Preview and commit statistics (rows valid, with warnings, rejected; entities matched and created). */
+    stats: jsonb("stats").$type<Record<string, unknown>>(),
+    status: text("status").notNull().default("uploaded"), // uploaded | mapped | committing | committed | failed
     rowCount: integer("row_count").notNull().default(0),
     createdCount: integer("created_count").notNull().default(0),
     updatedCount: integer("updated_count").notNull().default(0),
     skippedCount: integer("skipped_count").notNull().default(0),
     rejectedCount: integer("rejected_count").notNull().default(0),
-    errors: jsonb("errors").$type<Array<{ row: number; field?: string; message: string }>>(),
+    errors: jsonb("errors").$type<Array<{ row: number; field?: string; message: string; severity?: "error" | "warning" | "skipped" }>>(),
+    warningCount: integer("warning_count").notNull().default(0),
     createdBy: text("created_by"),
     createdAt: createdAt(),
     committedAt: ts("committed_at"),
