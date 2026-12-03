@@ -1,0 +1,65 @@
+import Link from "next/link";
+import { redirect } from "next/navigation";
+import { Logo } from "@/components/app/logo";
+import { Card, CardHeader, PageHeader } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { fmtDate, fmtDateTime } from "@/lib/format";
+import { operatorOverview } from "@/lib/operator";
+import { requireUser } from "@/lib/tenant";
+
+export const metadata = { title: "Operator console" };
+
+export default async function OperatorConsole() {
+  const user = await requireUser();
+  if (!user.isOperator) redirect("/app");
+  const { grants, orgs, requests } = await operatorOverview();
+  return (
+    <div className="mx-auto max-w-6xl px-6 py-6">
+      <div className="mb-6 flex items-center justify-between"><Logo /><Link href="/app" className="text-sm text-brand">Back to app</Link></div>
+      <PageHeader title="Operator console" description="Customers who granted Deep Cluster access for set-up or support. You can only open an account while its grant is active; every action is logged and shown to the customer." />
+      <div className="grid gap-5 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader title="Access granted to Deep Cluster" />
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-muted"><tr><th className="px-4 py-2">Customer</th><th className="px-4 py-2">Request</th><th className="px-4 py-2">Expires</th><th /></tr></thead>
+            <tbody>
+              {grants.length === 0 && <tr><td colSpan={4} className="px-4 py-6 text-center text-muted">No active grants.</td></tr>}
+              {grants.map((g) => (
+                <tr key={g.orgId + g.expiresAt.toISOString()} className="border-t border-border">
+                  <td className="px-4 py-2 font-medium">{g.name}</td>
+                  <td className="px-4 py-2 text-muted">{g.reason}</td>
+                  <td className="px-4 py-2">{fmtDateTime(g.expiresAt)}</td>
+                  <td className="px-4 py-2 text-right"><Link className="text-brand" href={`/${g.slug}/data/connections`}>Open</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+        <Card>
+          <CardHeader title="Requested systems" description="Systems customers asked for. Build direct connectors in this order." />
+          <ul className="divide-y divide-border text-sm">
+            {requests.length === 0 && <li className="px-4 py-3 text-muted">None yet.</li>}
+            {requests.map((r) => <li key={r.systemName + r.category} className="flex justify-between px-4 py-2"><span>{r.systemName} <span className="text-xs text-muted">{r.category}</span></span><span className="num">{r.n}</span></li>)}
+          </ul>
+        </Card>
+        <Card className="lg:col-span-3">
+          <CardHeader title="All customers" />
+          <table className="w-full text-sm">
+            <thead className="text-left text-xs text-muted"><tr><th className="px-4 py-2">Customer</th><th className="px-4 py-2">Plan</th><th className="px-4 py-2">Active connections</th><th className="px-4 py-2">Last import</th><th className="px-4 py-2">Signed up</th></tr></thead>
+            <tbody>
+              {orgs.map((o) => (
+                <tr key={o.id} className="border-t border-border">
+                  <td className="px-4 py-2">{o.name}</td>
+                  <td className="px-4 py-2">{o.plan === "pilot" ? <Badge tone="brand">Pilot until {fmtDate(o.pilotEndsAt)}</Badge> : o.plan}</td>
+                  <td className="px-4 py-2 num">{o.connections}</td>
+                  <td className="px-4 py-2">{o.lastImport ? fmtDateTime(o.lastImport) : "—"}</td>
+                  <td className="px-4 py-2">{fmtDate(o.createdAt)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      </div>
+    </div>
+  );
+}

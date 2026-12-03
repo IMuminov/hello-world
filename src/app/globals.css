@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Design tokens (PLAN.md 13.2). Calm, dense, readable. Status colours are a colour-blind-safe pair
+ * (blue = good, orange = bad) and are always paired with a sign, arrow or word — never colour alone.
+ */
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-bg: #f7f8fa;
+  --color-surface: #ffffff;
+  --color-surface-2: #f1f3f6;
+  --color-border: #e2e6ec;
+  --color-text: #141a23;
+  --color-muted: #5b6676;
+  --color-brand: #1d4ed8;
+  --color-brand-fg: #ffffff;
+  --color-good: #1f6fd1;
+  --color-bad: #d55e00;
+  --color-warn: #b7791f;
+  --color-chart-1: #2563eb;
+  --color-chart-2: #e69f00;
+  --color-chart-3: #009e73;
+  --color-chart-4: #cc79a7;
+  --color-chart-5: #56b4e9;
+  --color-chart-6: #6b7280;
+}
+
+.dark {
+  --color-bg: #0e1218;
+  --color-surface: #151b23;
+  --color-surface-2: #1b232d;
+  --color-border: #2a3441;
+  --color-text: #e8edf3;
+  --color-muted: #94a1b2;
+  --color-brand: #4f83f1;
+  --color-good: #5aa2f0;
+  --color-bad: #f08a3c;
+  --color-warn: #e2b04a;
+}
+
+html, body { background: var(--color-bg); color: var(--color-text); }
+body { font-feature-settings: "tnum" 1; }
+.num { font-variant-numeric: tabular-nums; }
