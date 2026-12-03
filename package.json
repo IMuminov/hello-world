@@ -24,7 +24,10 @@
     "facts:rebuild": "tsx scripts/rebuild-facts.ts",
     "insights:run": "tsx scripts/run-insights.ts",
     "briefing": "tsx scripts/briefing.ts",
-    "copilot:eval": "tsx scripts/copilot-eval.ts"
+    "copilot:eval": "tsx scripts/copilot-eval.ts",
+    "backup": "tsx scripts/backup.ts",
+    "backup:verify": "tsx scripts/restore-check.ts",
+    "monitor": "tsx scripts/monitor.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",

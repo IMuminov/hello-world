@@ -925,3 +925,92 @@ export const aiUsage = pgTable(
   },
   (t) => [index("ai_usage_org_idx").on(t.orgId, t.createdAt)],
 );
+
+// ---------------------------------------------------------------------------------------------
+// Support (M7): a customer's request and its thread. Customers write through withOrg; staff replies and status
+// changes from the Operator Console go through the system connection. A restrictive policy in rls.sql stops the
+// app role from writing a message that claims to come from staff.
+// ---------------------------------------------------------------------------------------------
+export const supportRequests = pgTable(
+  "support_requests",
+  {
+    id: id(),
+    orgId: orgId(),
+    userId: text("user_id").notNull(),
+    subject: text("subject").notNull(),
+    category: text("category").notNull().default("question"), // question | data | connection | billing | bug | other
+    /** open: waiting on Deep Cluster · answered: waiting on the customer · resolved */
+    status: text("status").notNull().default("open"),
+    priority: text("priority").notNull().default("normal"), // normal | priority (Scale and Enterprise plans)
+    /** The app page the customer was on when they asked. */
+    pageUrl: text("page_url"),
+    createdAt: createdAt(),
+    updatedAt: updatedAt(),
+    /** Last message from the customer: the clock for "waiting on us". */
+    lastCustomerAt: ts("last_customer_at").notNull().defaultNow(),
+    lastStaffAt: ts("last_staff_at"),
+    resolvedAt: ts("resolved_at"),
+  },
+  (t) => [index("support_requests_org_idx").on(t.orgId, t.updatedAt), index("support_requests_status_idx").on(t.status, t.lastCustomerAt)],
+);
+
+export const supportMessages = pgTable(
+  "support_messages",
+  {
+    id: id(),
+    orgId: orgId(),
+    requestId: uuid("request_id").notNull().references(() => supportRequests.id, { onDelete: "cascade" }),
+    authorType: text("author_type").notNull(), // customer | staff
+    userId: text("user_id"),
+    authorName: text("author_name"),
+    body: text("body").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("support_messages_req_idx").on(t.requestId, t.createdAt)],
+);
+
+// ---------------------------------------------------------------------------------------------
+// Monitoring (M7). System tables with no org_id: written by the worker, scripts and the web server through the
+// owner connection, read by the Operator Console and /api/health. The app role has no access (rls.sql).
+// ---------------------------------------------------------------------------------------------
+/** The last time each recurring system task ran and succeeded (worker tick, backup, restore check, ...). */
+export const systemHeartbeats = pgTable("system_heartbeats", {
+  name: text("name").primaryKey(),
+  lastRunAt: ts("last_run_at").notNull().defaultNow(),
+  lastOkAt: ts("last_ok_at"),
+  ok: boolean("ok").notNull().default(true),
+  details: jsonb("details").$type<Record<string, unknown>>().notNull().default({}),
+});
+
+/** Alerts raised by the monitoring checks: one row per problem key, open until the check passes again. */
+export const systemAlerts = pgTable(
+  "system_alerts",
+  {
+    id: id(),
+    key: text("key").notNull(),
+    severity: text("severity").notNull(), // critical | warning
+    title: text("title").notNull(),
+    detail: text("detail"),
+    openedAt: ts("opened_at").notNull().defaultNow(),
+    lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+    lastNotifiedAt: ts("last_notified_at"),
+    resolvedAt: ts("resolved_at"),
+  },
+  // At most one open alert per key.
+  (t) => [uniqueIndex("system_alerts_open_uq").on(t.key).where(sql`resolved_at is null`), index("system_alerts_opened_idx").on(t.openedAt)],
+);
+
+/** Server errors from the web app (instrumentation.ts) and the worker, kept 30 days for the error-rate check. */
+export const appErrors = pgTable(
+  "app_errors",
+  {
+    id: bigserial("id", { mode: "number" }).primaryKey(),
+    at: ts("at").notNull().defaultNow(),
+    source: text("source").notNull(), // web | worker
+    route: text("route"),
+    kind: text("kind"), // render | route | action | job name
+    message: text("message").notNull(),
+    digest: text("digest"),
+  },
+  (t) => [index("app_errors_at_idx").on(t.at)],
+);

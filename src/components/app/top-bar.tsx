@@ -1,8 +1,8 @@
 "use client";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useSyncExternalStore } from "react";
-import { Moon, Sun, LogOut, ChevronDown } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useRef, useSyncExternalStore } from "react";
+import { Moon, Sun, LogOut, ChevronDown, CircleHelp, BookOpen, LifeBuoy, Inbox } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 
 export function OrgSwitcher({ current, orgs }: { current: string; orgs: { slug: string; name: string; isDemo: boolean }[] }) {
@@ -61,5 +61,33 @@ export function UserMenu({ name, isOperator }: { name: string; isOperator: boole
         <LogOut className="h-4 w-4" />
       </button>
     </div>
+  );
+}
+
+/** Help menu: the help center (public, new tab), the support form with the current page attached, and past requests. */
+export function HelpMenu({ slug }: { slug: string }) {
+  const path = usePathname();
+  const ref = useRef<HTMLDetailsElement>(null);
+  // Close when the page changes or on a click outside.
+  useEffect(() => { ref.current?.removeAttribute("open"); }, [path]);
+  useEffect(() => {
+    const close = (e: MouseEvent) => { if (ref.current && !ref.current.contains(e.target as Node)) ref.current.removeAttribute("open"); };
+    document.addEventListener("click", close);
+    return () => document.removeEventListener("click", close);
+  }, []);
+  const supportBase = `/${slug}/support`;
+  const from = path.startsWith(supportBase) ? "" : `?from=${encodeURIComponent(path)}`;
+  const item = "flex items-center gap-2 rounded px-2 py-1.5 hover:bg-surface-2";
+  return (
+    <details ref={ref} className="relative">
+      <summary aria-label="Help" className="list-none cursor-pointer rounded-md p-1.5 hover:bg-surface-2 [&::-webkit-details-marker]:hidden">
+        <CircleHelp className="h-4 w-4" />
+      </summary>
+      <div className="absolute right-0 z-20 mt-1 w-52 rounded-md border border-border bg-surface p-1 text-sm shadow-lg" role="menu">
+        <Link role="menuitem" href="/help" target="_blank" className={item}><BookOpen className="h-4 w-4 text-muted" />Help center</Link>
+        <Link role="menuitem" href={supportBase + from} className={item}><LifeBuoy className="h-4 w-4 text-muted" />Contact support</Link>
+        <Link role="menuitem" href={supportBase} className={item}><Inbox className="h-4 w-4 text-muted" />Your requests</Link>
+      </div>
+    </details>
   );
 }

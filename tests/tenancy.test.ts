@@ -66,6 +66,8 @@ beforeAll(async () => {
     await tx.insert(s.messages).values({ orgId: A, conversationId: conv!.id, role: "user", content: "hi" });
     await tx.insert(s.unansweredQuestions).values({ orgId: A, question: "q" });
     await tx.insert(s.aiUsage).values({ orgId: A, feature: "f", model: "m" });
+    const [req] = await tx.insert(s.supportRequests).values({ orgId: A, userId: userA, subject: "Help" }).returning();
+    await tx.insert(s.supportMessages).values({ orgId: A, requestId: req!.id, authorType: "customer", userId: userA, body: "Please help" });
   });
   await systemDb.insert(s.operatorGrants).values({ orgId: A, expiresAt: new Date(Date.now() + 86_400_000) });
   await systemDb.insert(s.auditLog).values({ orgId: A, action: "test" });

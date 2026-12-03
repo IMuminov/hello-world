@@ -636,7 +636,11 @@ A separate Python service for machine-learning models is **deferred** until a mo
 │  ├─ insights/             detectors, impact estimation, scheduler
 │  ├─ ai/                   briefing, copilot tools, prompts, evaluation set
 │  ├─ jobs/                 worker entry point and job handlers
-│  └─ lib/                  auth, permissions, formatting, config
+│  ├─ billing/              plans, access rules, Stripe
+│  ├─ monitoring/           heartbeats, checks, alerts, health, error capture
+│  ├─ ops/                  backups and the restore check
+│  ├─ content/              public-site text: help center, legal pages, security page
+│  └─ lib/                  auth, permissions, formatting, config, support
 ├─ demo/                    synthetic data generator and scenario definitions
 ├─ tests/                   unit, metric fixtures, end-to-end
 └─ docs/                    decisions (ADRs), runbooks, data dictionary
@@ -769,6 +773,8 @@ Stripe billing and plans, self-serve onboarding, marketing site with a live demo
 **Done when:** a new carrier can go from the website to a first briefing without Deep Cluster staff touching the database.
 
 **As built (M7, part 1).** Plans and access live in src/billing/plans.ts as pure functions: an organisation is in its pilot, paid, past due, in grace (14 days after a pilot or paid period ends) or locked (read-only). The pilot does not convert to paid automatically, unlike 16.1: there is no card on file during the pilot, so instead the worker sends reminders at 30, 14, 7 and 1 days and the account keeps working for 14 more days before it becomes read-only. Read-only stops writes that cost money or change data (imports, syncs, file drops, insight runs, briefings) and leaves every page readable. Plan gates follow 16.1: Ask, direct ELD connections and the operations modules need Growth or above; file drops stay on every plan. Checkout uses inline prices, so no products need setting up in Stripe; Stripe's webhook is the only writer of plan and subscription columns (the app role has no UPDATE on them), and events are recorded in `billing_events` so a repeated delivery changes nothing. Invoiced customers are recorded by an operator as a manual plan with a paid-until date. The first briefing is generated as soon as the first loads arrive, so the "website to first briefing" path does not wait for Monday.
+
+**As built (M7, part 2).** Public site in a `(marketing)` route group: home with a live panel from the demo fleet (computed by the same metrics layer and insights; signing up opens the full demo), pricing generated from `src/billing/plans.ts`, security page, help center (15 articles) and Terms, Privacy Policy and DPA. The legal texts are drafts written from what the code does (retention, sub-processors, staff access) and show a "pending legal review" notice until a lawyer signs them off. In-app support: a help menu on every page, requests with the page attached, threads in the app and by email, a queue in the Operator Console ordered by reply target (one business day; four business hours for Scale and Enterprise, as 16.1's "priority support"); restrictive row-level-security policies stop the app role writing staff replies or granting itself priority. Monitoring: `/api/health` for an external uptime monitor (503 when the database, the worker heartbeat or a critical alert says so), checks every five minutes in the worker (worker, backups, restore checks, failed jobs, error rate, failing connections, overdue support) with alerts by email or chat webhook that open, repeat and resolve, and server errors captured by `instrumentation.ts`. Backups: daily `pg_dump` with a manifest of row counts taken in the dump's own snapshot, optional off-server upload, 35-day retention, and a weekly restore into a scratch database that checks every table's count, row-level security and tenant isolation. docs/RUNBOOK.md covers deployment, alerts, restore and support. Organisation slugs can no longer take a public page's path.
 
 ### Later (order to be decided from customer demand)
 Driver scorecards and retention, safety and compliance, maintenance, counterparty risk, document automation, forecasting, market rate data, cross-client benchmarks, more ELD and TMS connectors or an aggregator, Spanish and Russian interfaces, SOC 2.

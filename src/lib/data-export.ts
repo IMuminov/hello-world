@@ -14,7 +14,7 @@ export const EXPORT_TABLES = [
   "loads", "load_stops", "load_charges", "fuel_transactions", "telematics_daily", "hos_daily", "safety_events", "maintenance_events", "expenses", "invoices",
   "cost_models", "insights", "insight_runs", "briefings", "data_quality_runs", "conversations", "messages", "unanswered_questions",
   "integrations", "integration_runs", "integration_requests", "import_batches", "column_mappings", "entity_links", "raw_records",
-  "memberships", "notification_prefs", "operator_grants", "audit_log", "billing_events", "ai_usage",
+  "memberships", "notification_prefs", "operator_grants", "audit_log", "billing_events", "ai_usage", "support_requests", "support_messages",
 ] as const;
 
 const SECRET_COLUMNS = new Set(["credentials_encrypted", "inbound_token"]);

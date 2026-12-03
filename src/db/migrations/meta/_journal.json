@@ -64,6 +64,13 @@
       "when": 1796324590938,
       "tag": "0008_m7_billing",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796326258714,
+      "tag": "0009_m7_support_monitoring",
+      "breakpoints": true
     }
   ]
 }

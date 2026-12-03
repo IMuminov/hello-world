@@ -83,6 +83,23 @@ Plans follow PLAN.md 16.1 (`src/billing/plans.ts`): Starter, Growth and Scale by
 
 A new organisation sees a checklist on the Overview (loads, data check, cost model, first briefing, then optional fuel or ELD data and teammates). The first briefing is written and emailed as soon as the first loads arrive, by import, file drop or sync, so a carrier does not wait for Monday. Settings → Organisation → Your data downloads everything as a ZIP of CSV files (stored API keys and drop addresses are left out) and lets the owner delete the organisation: the Stripe subscription is cancelled and a record of the deletion is kept without any of the data. Settings → Activity filters the audit log by person and area and downloads it as CSV.
 
+## Public site, help and legal pages
+
+The public pages live in `src/app/(marketing)/`: the home page (with a live panel computed from the demo fleet through the same metrics and insights as the app), Pricing (built from the plans in `src/billing/plans.ts`), Security, the Help center and the Terms of Service, Privacy Policy and Data Processing Agreement. Their text is in `src/content/` in a small plain-text format (`src/components/site/prose.tsx`); `tests/site.test.ts` checks every internal link. The legal pages are drafts and say so until a lawyer has reviewed them (`LEGAL_REVIEWED` in `src/content/legal.ts`). Set `SUPPORT_EMAIL` and `PRIVACY_EMAIL`.
+
+## Support
+
+The help menu (question mark, top right) opens the Help center or Contact support, which sends the request with the page the person was on. Requests and replies are in the app (`/<org>/support`) and by email; staff answer from the Operator Console, where requests are listed by reply target (one business day, four business hours on Scale and Enterprise). The database stops the app role writing staff replies or giving itself priority (`src/db/sql/rls.sql`). Code: `src/lib/support.ts`.
+
+## Monitoring, alerts and backups
+
+`GET /api/health` reports the database, the worker's heartbeat and critical alerts (503 when anything is wrong); point an uptime monitor at it. The worker runs the monitoring checks every five minutes and sends alerts to `ALERT_EMAIL` and `ALERT_WEBHOOK_URL`; with `BACKUP_DIR` set it backs the database up daily and restores the newest backup into a scratch database weekly to check every table. The Operator Console shows system health. Server errors are recorded by `src/instrumentation.ts`. Everything about running it, including what each alert means and how to restore, is in [docs/RUNBOOK.md](./docs/RUNBOOK.md).
+
+```bash
+npm run monitor -- --dry-run   # what is alerting now
+npm run backup -- --verify     # back up now and prove the backup restores
+```
+
 ## Checks
 
 ```bash

@@ -15,6 +15,12 @@ REVOKE INSERT, UPDATE, DELETE ON markets, diesel_prices, providers, fmcsa_carrie
 REVOKE UPDATE ON organizations FROM deepcluster_app;
 GRANT UPDATE (name, dot_number, mc_number, time_zone, settings) ON organizations TO deepcluster_app;
 REVOKE INSERT, UPDATE, DELETE ON billing_events FROM deepcluster_app;
+-- Monitoring tables are system-only (worker, scripts, Operator Console, /api/health).
+REVOKE ALL ON system_heartbeats, system_alerts, app_errors FROM deepcluster_app;
+-- Support: customers open requests and post messages; status, priority and staff replies are written by the system
+-- connection. Customers may only mark their own request resolved or reopen it (status, resolved_at, timestamps).
+REVOKE UPDATE, DELETE ON support_requests, support_messages FROM deepcluster_app;
+GRANT UPDATE (status, resolved_at, updated_at, last_customer_at) ON support_requests TO deepcluster_app;
 -- Auth tables are only used through the owner connection by the auth library.
 REVOKE ALL ON "user", "session", "account", "verification" FROM deepcluster_app;
 GRANT SELECT (id, name, email, is_operator) ON "user" TO deepcluster_app;
@@ -58,3 +64,21 @@ CREATE POLICY tenant_isolation ON organizations TO deepcluster_app
     OR id IN (SELECT m.org_id FROM memberships m WHERE m.user_id = nullif(current_setting('app.user_id', true), ''))
   )
   WITH CHECK (id = nullif(current_setting('app.org_id', true), '')::uuid);
+
+-- 5. Support messages written by the app role are always the customer's own: a staff reply can only come from the
+-- system connection (Operator Console). Restrictive, so it applies on top of tenant isolation.
+DROP POLICY IF EXISTS customer_messages_only ON support_messages;
+CREATE POLICY customer_messages_only ON support_messages AS RESTRICTIVE FOR INSERT TO deepcluster_app
+  WITH CHECK (author_type = 'customer');
+-- Customers cannot mark a request "answered" or give themselves priority support their plan does not include.
+DROP POLICY IF EXISTS customer_status_only ON support_requests;
+DROP POLICY IF EXISTS customer_request_insert ON support_requests;
+CREATE POLICY customer_request_insert ON support_requests AS RESTRICTIVE FOR INSERT TO deepcluster_app
+  WITH CHECK (
+    status = 'open'
+    AND (priority = 'normal' OR EXISTS (SELECT 1 FROM organizations o WHERE o.id = org_id AND o.plan IN ('scale', 'enterprise')))
+  );
+DROP POLICY IF EXISTS customer_request_update ON support_requests;
+CREATE POLICY customer_request_update ON support_requests AS RESTRICTIVE FOR UPDATE TO deepcluster_app
+  USING (true)
+  WITH CHECK (status IN ('open', 'resolved'));

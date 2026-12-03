@@ -16,7 +16,10 @@ import { accessOf, canWrite } from "@/billing/plans";
 import { sendPilotReminders } from "@/billing/service";
 import { dueJobs } from "./schedule";
 
-export const QUEUES = { insights: "insights-run", briefing: "briefing-weekly", tick: "scheduler-tick", sync: "integration-sync", reference: "reference-refresh", billing: "billing-daily" } as const;
+export const QUEUES = {
+  insights: "insights-run", briefing: "briefing-weekly", tick: "scheduler-tick", sync: "integration-sync", reference: "reference-refresh", billing: "billing-daily",
+  monitor: "system-monitor", backup: "backup-daily", restoreCheck: "restore-check-weekly",
+} as const;
 export type OrgJob = { orgId: string };
 export type SyncJob = { integrationId: string };
 

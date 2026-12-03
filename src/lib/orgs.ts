@@ -8,11 +8,17 @@ export function slugify(name: string) {
   return name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) || "carrier";
 }
 
+/** Top-level paths that are not organisations: an organisation with one of these slugs could not be opened. */
+export const RESERVED_SLUGS = new Set([
+  "demo", "app", "api", "operator", "onboarding", "sign-in", "sign-up", "pricing", "security", "help", "terms", "privacy", "dpa",
+  "sitemap.xml", "robots.txt", "favicon.ico", "_next", "status", "support", "legal", "docs", "blog", "about", "contact", "login", "signup",
+]);
+
 async function uniqueSlug(base: string) {
   let slug = base;
   for (let i = 2; ; i++) {
     const [hit] = await systemDb.select({ id: organizations.id }).from(organizations).where(eq(organizations.slug, slug)).limit(1);
-    if (!hit && slug !== "demo") return slug;
+    if (!hit && !RESERVED_SLUGS.has(slug)) return slug;
     slug = `${base}-${i}`;
   }
 }

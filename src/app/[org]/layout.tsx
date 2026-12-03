@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { Logo } from "@/components/app/logo";
 import { Nav } from "@/components/app/nav";
-import { OrgSwitcher, ThemeToggle, UserMenu } from "@/components/app/top-bar";
+import { HelpMenu, OrgSwitcher, ThemeToggle, UserMenu } from "@/components/app/top-bar";
 import { listMyOrgs, requireOrg } from "@/lib/tenant";
 import { BillingBanner } from "@/components/app/billing";
 import { accessOf, hasFeature } from "@/billing/plans";
@@ -45,6 +45,7 @@ export default async function OrgLayout({ children, params }: { children: React.
             {pilotDaysLeft !== null && <span className="hidden text-xs text-muted sm:inline">Free pilot · {pilotDaysLeft} days left</span>}
           </div>
           <div className="flex items-center gap-1">
+            <HelpMenu slug={slug} />
             <ThemeToggle />
             <UserMenu name={ctx.userName} isOperator={ctx.isOperator} />
           </div>

@@ -9,6 +9,9 @@ import { requireUser } from "@/lib/tenant";
 import { Button } from "@/components/ui/button";
 import { Input, Select } from "@/components/ui/input";
 import { extendPilotAction, manualPlanAction } from "./actions";
+import { supportQueue } from "@/lib/support";
+import { SupportStatus } from "@/components/app/support";
+import { systemStatus } from "@/monitoring/status";
 
 export const metadata = { title: "Operator console" };
 
@@ -17,11 +20,74 @@ export default async function OperatorConsole() {
   if (!user.isOperator) redirect("/app");
   const { grants, orgs, requests, integrationHealth } = await operatorOverview();
   const attention = integrationHealth.filter((r) => r.attention);
+  const [support, sys] = await Promise.all([supportQueue(), systemStatus()]);
+  const HB: [string, string, string][] = [
+    ["worker", "Background worker", "every 5 minutes"],
+    ["monitor", "Monitoring checks", "every 5 minutes"],
+    ["backup", "Database backup", sys.backupsConfigured ? "daily" : "not configured (BACKUP_DIR)"],
+    ["restore_check", "Restore check", sys.backupsConfigured ? "weekly" : "not configured"],
+  ];
+  const waiting = support.filter((r) => r.status === "open");
   return (
     <div className="mx-auto max-w-6xl px-6 py-6">
       <div className="mb-6 flex items-center justify-between"><Logo /><Link href="/app" className="text-sm text-brand">Back to app</Link></div>
       <PageHeader title="Operator console" description="Customers who granted Deep Cluster access for set-up or support. You can only open an account while its grant is active; every action is logged and shown to the customer." />
       <div className="grid gap-5 lg:grid-cols-3">
+        <Card className="lg:col-span-3 overflow-x-auto">
+          <CardHeader title="System health" description={`${sys.alerts.length ? `${sys.alerts.length} open alert${sys.alerts.length === 1 ? "" : "s"}` : "No open alerts"} · ${sys.errors24h} server error${sys.errors24h === 1 ? "" : "s"} in 24 hours. Alerts go to ALERT_EMAIL and ALERT_WEBHOOK_URL; see docs/RUNBOOK.md.`} />
+          <div className="grid gap-4 p-4 md:grid-cols-2">
+            <div>
+              <p className="mb-2 text-xs font-medium uppercase text-muted">Recurring tasks</p>
+              <ul className="space-y-1.5 text-sm">
+                {HB.map(([k, label, every]) => {
+                  const h = sys.heartbeats[k];
+                  return (
+                    <li key={k} className="flex flex-wrap items-center justify-between gap-2">
+                      <span>{label} <span className="text-xs text-muted">{every}</span></span>
+                      <span className="text-xs">{!h ? <Badge>never run</Badge> : h.ok ? <Badge tone="good">ok {fmtDateTime(h.lastOkAt)}</Badge> : <Badge tone="bad">failed {fmtDateTime(h.lastRunAt)}</Badge>}</span>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+            <div>
+              <p className="mb-2 text-xs font-medium uppercase text-muted">Open alerts</p>
+              {sys.alerts.length === 0 ? <p className="text-sm text-muted">None.</p> : (
+                <ul className="space-y-2 text-sm">
+                  {sys.alerts.map((a) => (
+                    <li key={a.id}><Badge tone={a.severity === "critical" ? "bad" : "warn"}>{a.severity}</Badge> <span className="font-medium">{a.title}</span><span className="block text-xs text-muted">{a.detail} · since {fmtDateTime(a.opened_at)}</span></li>
+                  ))}
+                </ul>
+              )}
+              {sys.errors.length > 0 && (
+                <>
+                  <p className="mb-2 mt-4 text-xs font-medium uppercase text-muted">Latest server errors</p>
+                  <ul className="space-y-1 text-xs">
+                    {sys.errors.map((e, i) => <li key={i} className="truncate" title={e.message}><span className="text-muted">{fmtDateTime(e.at)} {e.source} {e.route ?? e.kind}</span> {e.message}</li>)}
+                  </ul>
+                </>
+              )}
+            </div>
+          </div>
+        </Card>
+        <Card className="lg:col-span-3 overflow-x-auto">
+          <CardHeader title="Support requests" description={`${waiting.length} waiting on us${waiting.some((r) => r.overdue) ? `, ${waiting.filter((r) => r.overdue).length} past the reply target` : ""}. Requests can be read and answered without an access grant; the customer's data cannot.`} />
+          <table className="w-full min-w-[760px] text-sm">
+            <thead className="text-left text-xs text-muted"><tr><th className="px-4 py-2">Request</th><th className="px-4 py-2">Customer</th><th className="px-4 py-2">Status</th><th className="px-4 py-2">Customer wrote</th><th className="px-4 py-2">Reply due</th></tr></thead>
+            <tbody>
+              {support.length === 0 && <tr><td colSpan={5} className="px-4 py-6 text-center text-muted">No requests in the last two weeks.</td></tr>}
+              {support.map((r) => (
+                <tr key={r.id} className="border-t border-border">
+                  <td className="px-4 py-2"><Link className="font-medium text-brand" href={`/operator/support/${r.id}`}>{r.subject}</Link>{r.priority === "priority" && <Badge tone="warn" className="ml-2">Priority</Badge>}</td>
+                  <td className="px-4 py-2">{r.orgName}</td>
+                  <td className="px-4 py-2"><SupportStatus status={r.status} staffView /></td>
+                  <td className="px-4 py-2">{fmtDateTime(r.lastCustomerAt)}</td>
+                  <td className="px-4 py-2">{r.dueAt ? <span className={r.overdue ? "font-medium text-bad" : ""}>{fmtDateTime(r.dueAt)}{r.overdue ? " (overdue)" : ""}</span> : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
         <Card className="lg:col-span-2">
           <CardHeader title="Access granted to Deep Cluster" />
           <table className="w-full text-sm">

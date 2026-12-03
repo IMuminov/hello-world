@@ -40,6 +40,12 @@ export function AuthForm({ mode, social }: { mode: "sign-in" | "sign-up"; social
           <Input name="password" type="password" required minLength={mode === "sign-up" ? 10 : undefined} autoComplete={mode === "sign-up" ? "new-password" : "current-password"} />
         </Field>
         {error && <p role="alert" className="text-sm text-bad">{error}</p>}
+        {mode === "sign-up" && (
+          <p className="text-xs text-muted">
+            By creating an account you agree to the <Link className="text-brand" href="/terms" target="_blank">Terms of Service</Link> and
+            the <Link className="text-brand" href="/privacy" target="_blank">Privacy Policy</Link>.
+          </p>
+        )}
         <Button type="submit" className="w-full" disabled={busy}>{busy ? "Please wait…" : mode === "sign-up" ? "Create account" : "Sign in"}</Button>
       </form>
       {social.length > 0 && (
