@@ -133,6 +133,22 @@ describe("fact_load", () => {
     expect(f).toMatchObject({ totalMiles: 290, fuelCents: 20_000, variableCostCents: 36_350, netMarginCents: 18_650, deliveryDate: "2025-12-16" });
   });
 
+  it("charges each load what reaching its pickup cost, and records what followed its delivery", async () => {
+    // L1: run Jan 5 12:00 → Jan 6 12:00 = 1 day = all its truck-days, so only its 20 empty miles cost: 31,748 × 20/220 = 2,886.
+    // L2: run 0.625 of 1.625 truck-days; before pickup 1 day → 26,552 × 4/184 + 16,250 × 1/1.625 = 577 + 10,000 = 10,577.
+    const l1 = await fact(ids.l1!), l2 = await fact(ids.l2!), l3 = await fact(ids.l3!), l4 = await fact(ids.l4!);
+    expect(l1).toMatchObject({ runDays: 1, repositionInCents: 2_886, nextLoadId: ids.l2, nextEmptyMiles: 4, nextDays: 1, repositionOutCents: 10_577, nextIsEstimated: false });
+    expect(l2.repositionInCents).toBe(10_577);
+    expect(l2.runDays).toBeCloseTo(0.625, 9);
+    // L3: 5 capped truck-days, 1 of them running, no empty miles → 50,000 × 4/5 = 40,000. It follows L4 (December).
+    expect(l3).toMatchObject({ runDays: 1, repositionInCents: 40_000 });
+    expect(l4).toMatchObject({ nextLoadId: ids.l3, nextEmptyMiles: 0, nextDays: 4, repositionOutCents: 40_000, nextIsEstimated: false });
+    // L2 is T1's last load: what follows is estimated from loads delivered to Chicago (only L4).
+    expect(l2).toMatchObject({ nextLoadId: null, nextEmptyMiles: 0, nextDays: 4, repositionOutCents: 40_000, nextIsEstimated: true });
+    // Dwell: L1's pickup 1 h, delivery 5 h.
+    expect(l1).toMatchObject({ pickupDwellHours: 1, pickupDwellStops: 1, deliveryDwellHours: 5, deliveryDwellStops: 1 });
+  });
+
   it("is rebuilt from scratch (idempotent) and follows cost-model changes", async () => {
     await withOrg(ctx(), (tx) => rebuildFacts(tx, ORG, { ...MODEL, truckPaymentCentsPerDay: 20_000 }));
     expect((await fact(ids.l1!)).fixedCostCents).toBe(20_000);
@@ -173,6 +189,21 @@ describe("queryMetrics", () => {
     expect(v.on_time_pct).toBe(0.5);
     expect(v.loads_miles_estimated).toBe(2);
     expect(v.avg_length_of_haul).toBeCloseTo(661 / 3, 9);
+  });
+
+  it("computes round-trip margin from the reposition after delivery", async () => {
+    const r = await withOrg(ctx(), (tx) => queryMetrics(tx, {
+      metrics: ["round_trip_margin", "round_trip_margin_per_mile", "round_trip_margin_per_day", "avg_next_empty_miles", "reposition_cost_per_load"],
+      dimensions: ["lane"], dateRange: JAN,
+    }));
+    const by = new Map(r.rows.map((x) => [x.dims.lane, x.values]));
+    // L1 (CHI>IND): 26,252 + 2,886 − 10,577 = 18,561 over 200 loaded + 4 empty-after miles and 1 + 1 days.
+    expect(by.get("CHI>IND")!.round_trip_margin).toBe(18_561);
+    expect(by.get("CHI>IND")!.round_trip_margin_per_mile).toBeCloseTo(18_561 / 204, 9);
+    expect(by.get("CHI>IND")!.round_trip_margin_per_day).toBeCloseTo(18_561 / 2, 9);
+    expect(by.get("CHI>IND")!.reposition_cost_per_load).toBe(10_577);
+    // L2 (IND>CHI): 19,198 + 10,577 − 40,000 = −10,225.
+    expect(by.get("IND>CHI")!.round_trip_margin).toBe(-10_225);
   });
 
   it("compares with the previous calendar month", async () => {

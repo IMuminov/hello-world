@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import {
-  BarChart3, Bell, BookOpen, Database, Fuel, Gauge, LayoutDashboard, MessageSquare, Route, Settings, ShieldCheck, Timer, Truck, Users, Wrench, Building2, Package, FileText, PlugZap, Upload, HeartPulse,
+  BarChart3, Bell, Headset, BookOpen, Database, Fuel, Gauge, LayoutDashboard, MessageSquare, Route, Settings, ShieldCheck, Timer, Truck, Users, Wrench, Building2, Package, FileText, PlugZap, Upload, HeartPulse,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -21,6 +21,7 @@ const GROUPS: Group[] = [
     { href: "/profitability/customers", label: "Customers", icon: Building2 },
     { href: "/profitability/trucks", label: "Trucks", icon: Truck },
     { href: "/profitability/drivers", label: "Drivers", icon: Users },
+    { href: "/profitability/dispatchers", label: "Dispatchers", icon: Headset },
   ] },
   { label: "Operations", items: [
     { href: "/operations/utilization", label: "Utilization", icon: Gauge, soon: true },
@@ -31,7 +32,7 @@ const GROUPS: Group[] = [
   ] },
   { items: [{ href: "/ask", label: "Ask", icon: MessageSquare }] },
   { label: "Data", items: [
-    { href: "/data/connections", label: "Connections", icon: PlugZap },
+    { href: "/data/connections", label: "Connections", icon: PlugZap, soon: true },
     { href: "/data/imports", label: "Imports", icon: Upload },
     { href: "/data/health", label: "Data Health", icon: HeartPulse },
   ] },
@@ -43,7 +44,7 @@ export function Nav({ slug }: { slug: string }) {
   const qs = useSearchParams();
   // Keep the selected period when moving between pages.
   const keep = new URLSearchParams();
-  for (const k of ["from", "to", "period"]) { const v = qs.get(k); if (v) keep.set(k, v); }
+  for (const k of ["from", "to", "period", "end"]) { const v = qs.get(k); if (v) keep.set(k, v); }
   const suffix = keep.toString() ? `?${keep}` : "";
   const base = `/${slug}`;
   return (
