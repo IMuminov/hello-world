@@ -22,7 +22,9 @@
     "demo:generate": "tsx demo/generate.ts",
     "demo:seed": "tsx demo/seed.ts",
     "operator": "tsx scripts/make-operator.ts",
-    "facts:rebuild": "tsx scripts/rebuild-facts.ts"
+    "facts:rebuild": "tsx scripts/rebuild-facts.ts",
+    "insights:run": "tsx scripts/run-insights.ts",
+    "briefing": "tsx scripts/briefing.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.16.0",

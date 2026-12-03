@@ -734,14 +734,44 @@ export const insights = pgTable(
     status: text("status").notNull().default("open"), // open | acknowledged | done | dismissed
     statusReason: text("status_reason"),
     statusChangedBy: text("status_changed_by"),
+    statusChangedAt: ts("status_changed_at"),
+    /** Impact when the insight was dismissed: it is raised again only if it grows well past this (PLAN.md 9). */
+    dismissedImpactCents: bigint("dismissed_impact_cents", { mode: "number" }),
+    /** Impact when the insight was marked done, so later runs can show the savings realised. */
+    doneImpactCents: bigint("done_impact_cents", { mode: "number" }),
+    /** The window of data the latest detection looked at. */
+    periodFrom: date("period_from"),
+    periodTo: date("period_to"),
     firstSeenAt: createdAt(),
     lastSeenAt: ts("last_seen_at").notNull().defaultNow(),
+    /** Set when a run no longer finds the problem; cleared if it comes back. */
     resolvedAt: ts("resolved_at"),
   },
   (t) => [uniqueIndex("insights_fp_uq").on(t.orgId, t.fingerprint), index("insights_org_status_idx").on(t.orgId, t.status)],
 );
 
-export const briefings = pgTable("briefings", {
+/** One row per Insight Engine run: what it looked at and what changed. */
+export const insightRuns = pgTable(
+  "insight_runs",
+  {
+    id: id(),
+    orgId: orgId(),
+    asOf: date("as_of"),
+    trigger: text("trigger").notNull(), // schedule | manual | import | cost_model | seed
+    found: integer("found").notNull().default(0),
+    created: integer("created").notNull().default(0),
+    resolved: integer("resolved").notNull().default(0),
+    suppressed: integer("suppressed").notNull().default(0),
+    errors: jsonb("errors").$type<{ detector: string; message: string }[]>().notNull().default([]),
+    ms: integer("ms").notNull().default(0),
+    createdAt: createdAt(),
+  },
+  (t) => [index("insight_runs_org_idx").on(t.orgId, t.createdAt)],
+);
+
+export const briefings = pgTable(
+  "briefings",
+  {
   id: id(),
   orgId: orgId(),
   periodStart: date("period_start").notNull(),
@@ -751,8 +781,23 @@ export const briefings = pgTable("briefings", {
   insightIds: uuid("insight_ids").array().notNull().default(sql`'{}'::uuid[]`),
   generator: text("generator").notNull(), // ai | template
   emailedAt: ts("emailed_at"),
+  emailedTo: integer("emailed_to").notNull().default(0),
   createdAt: createdAt(),
-});
+  },
+  (t) => [uniqueIndex("briefings_org_period_uq").on(t.orgId, t.periodStart, t.periodEnd)],
+);
+
+/** Per-user email preferences within an organisation. No row means the defaults (weekly briefing on). */
+export const notificationPrefs = pgTable(
+  "notification_prefs",
+  {
+    orgId: orgId(),
+    userId: text("user_id").notNull().references(() => user.id, { onDelete: "cascade" }),
+    weeklyBriefing: boolean("weekly_briefing").notNull().default(true),
+    updatedAt: ts("updated_at").notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.orgId, t.userId] })],
+);
 
 export const conversations = pgTable("conversations", {
   id: id(),

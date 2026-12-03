@@ -56,6 +56,8 @@ beforeAll(async () => {
     await tx.insert(s.dataQualityRuns).values({ orgId: A, score: 90, findings: [] });
     await tx.insert(s.insights).values({ orgId: A, detector: "d", fingerprint: "f", category: "data", title: "t", summary: "s", action: "a" });
     await tx.insert(s.briefings).values({ orgId: A, periodStart: "2026-01-01", periodEnd: "2026-01-07", content: {}, snapshot: {}, generator: "template" });
+    await tx.insert(s.insightRuns).values({ orgId: A, trigger: "manual" });
+    await tx.insert(s.notificationPrefs).values({ orgId: A, userId: userA, weeklyBriefing: false });
     const [conv] = await tx.insert(s.conversations).values({ orgId: A, userId: userA }).returning();
     await tx.insert(s.messages).values({ orgId: A, conversationId: conv!.id, role: "user", content: "hi" });
     await tx.insert(s.unansweredQuestions).values({ orgId: A, question: "q" });

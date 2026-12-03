@@ -95,7 +95,8 @@ async function runAggregate(tx: Tx, q: MetricQuery, range: DateRange, baseKeys: 
     sql`f.delivery_date between ${range.from}::date and ${range.to}::date`,
     ...filterSql(q.filters),
   ];
-  const groupBy = dims.length ? sql.raw(`group by ${dims.map((_, i) => i + 1).join(", ")}`) : sql``;
+  // Group by the expressions, not positions: label columns sit between dimensions in the select list.
+  const groupBy = dims.length ? sql.raw(`group by ${dims.map((d) => `(${d.sql})`).join(", ")}`) : sql``;
   const query = sql`select ${sql.join(selects, sql`, `)} from fact_load f ${sql.raw([...joins].join(" "))} where ${sql.join(where, sql` and `)} ${groupBy}`;
   const rows = (await tx.execute(query)) as unknown as RawRow[];
   return rows;

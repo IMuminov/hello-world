@@ -9,6 +9,7 @@ import { and, desc, eq, sql } from "drizzle-orm";
 import { ArrowLeft } from "lucide-react";
 import { withOrg } from "@/db/client";
 import { insights } from "@/db/schema";
+import { activeWhere, impactText } from "@/insights/display";
 import { entityHref, FlagList } from "@/components/app/explorer-page";
 import { Kpi } from "@/components/app/kpi";
 import { LaneTabs } from "@/components/app/lane-tabs";
@@ -62,8 +63,8 @@ export async function EntityPage({ slug, dim, rawId, searchParams }: { slug: str
     ]);
     const names = BREAKDOWN[dim] === "lane" || dim === "lane" ? await marketNames(tx) : null;
     const related = await tx.select().from(insights)
-      .where(and(eq(insights.orgId, ctx.org.id), eq(insights.entityType, dim), eq(insights.entityId, id)))
-      .orderBy(desc(insights.monthlyImpactCents)).limit(5);
+      .where(and(activeWhere(ctx.org.id), eq(insights.entityType, dim), eq(insights.entityId, id)))
+      .orderBy(sql`${insights.monthlyImpactCents} desc nulls last`).limit(5);
     return { info, cov, period, kpis: kpis.rows[0]!, wf: waterfall.rows[0]!.values, trend: trend.rows, breakdown: breakdown.rows, row: row.row, fleet: row.fleet, dest: dest?.rows[0]?.values ?? null, recent, names, related };
   });
   if (!data) notFound();
@@ -231,9 +232,11 @@ export async function EntityPage({ slug, dim, rawId, searchParams }: { slug: str
           ) : (
             <ul className="divide-y divide-border">
               {related.map((i) => (
-                <li key={i.id} className="flex justify-between gap-4 py-2 text-sm">
-                  <div><p className="font-medium">{i.title}</p><p className="text-muted">{i.action}</p></div>
-                  <span className="num whitespace-nowrap font-medium">{i.monthlyImpactCents ? `${fmtMoney(i.monthlyImpactCents)}/mo` : ""}</span>
+                <li key={i.id}>
+                  <Link href={`/${slug}/insights/${i.id}`} className="flex justify-between gap-4 py-2 text-sm hover:text-brand">
+                    <div><p className="font-medium">{i.title}</p><p className="text-muted">{i.action}</p></div>
+                    <span className="num whitespace-nowrap font-medium">{impactText(i, true)}</span>
+                  </Link>
                 </li>
               ))}
             </ul>

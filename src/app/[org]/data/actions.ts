@@ -18,6 +18,7 @@ import { audit } from "@/lib/audit";
 import { can } from "@/lib/permissions";
 import { requireOrg } from "@/lib/tenant";
 import { rebuildFacts } from "@/metrics/facts";
+import { runInsights } from "@/insights/engine";
 
 type State = { ok?: string; error?: string } | null;
 
@@ -124,7 +125,11 @@ export async function commitAction(slug: string, batchId: string, _: State): Pro
       if (b.status !== "mapped") throw new Error("Preview the import before committing it.");
       return commitBatch(tx, batchCtx, batchId);
     });
-    await withOrg(tenant, (tx) => runHealthCheck(tx, ctx.org.id));
+    // Health first: the Insight Engine's data-gap detector reads its result.
+    await withOrg(tenant, async (tx) => {
+      await runHealthCheck(tx, ctx.org.id);
+      await runInsights(tx, ctx.org.id, { trigger: "import" });
+    });
     await audit(who(ctx), "import.committed", "import_batch", batchId, { created: stats.created, updated: stats.updated, skipped: stats.skipped, rejected: stats.rejected });
   } catch (e) {
     return { error: (e as Error).message };
@@ -154,6 +159,7 @@ export async function linkUnitAction(slug: string, _: State, form: FormData): Pr
       const count = await linkFuelUnit(tx, ctx.org.id, data.source, data.ref, data.truckId);
       await rebuildFacts(tx, ctx.org.id);
       await runHealthCheck(tx, ctx.org.id);
+      await runInsights(tx, ctx.org.id, { trigger: "import" });
       return count;
     });
     await audit(who(ctx), "entity.linked", "truck", data.truckId, { source: data.source, ref: data.ref, rows: n });
