@@ -9,10 +9,27 @@ import { systemDb, systemSql } from "@/db/system";
 import { generateBriefing } from "@/ai/briefing";
 import { emailBriefing } from "@/ai/briefing-delivery";
 import { runInsights } from "@/insights/engine";
+import { refreshEiaDiesel } from "@/integrations/public/eia";
+import { refreshFmcsa } from "@/integrations/public/fmcsa";
+import { syncIntegration } from "@/integrations/run";
 import { dueJobs } from "./schedule";
 
-export const QUEUES = { insights: "insights-run", briefing: "briefing-weekly", tick: "scheduler-tick" } as const;
+export const QUEUES = { insights: "insights-run", briefing: "briefing-weekly", tick: "scheduler-tick", sync: "integration-sync", reference: "reference-refresh" } as const;
 export type OrgJob = { orgId: string };
+export type SyncJob = { integrationId: string };
+
+/** One integration's daily sync (src/integrations/run.ts). */
+export async function syncJob({ integrationId }: SyncJob) {
+  const r = await syncIntegration(integrationId, { trigger: "schedule" });
+  return { status: r.status, error: r.error };
+}
+
+/** Public reference data: EIA weekly diesel prices and FMCSA carrier records. Each is skipped without its key. */
+export async function referenceJob() {
+  const eia = await refreshEiaDiesel().catch((e: Error) => ({ error: e.message }));
+  const fmcsa = await refreshFmcsa().catch((e: Error) => ({ error: e.message }));
+  return { eia, fmcsa };
+}
 
 async function getOrg(orgId: string) {
   const [org] = await systemDb.select().from(organizations).where(eq(organizations.id, orgId)).limit(1);

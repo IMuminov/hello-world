@@ -206,7 +206,7 @@ const FUEL_EXPORT =
   "truck stop name, city and state, gallons, price per gallon and total amount. Many card portals can also email this " +
   "report on a schedule — send it to your Deep Cluster inbound address for automatic updates.";
 const ELD_EXPORT =
-  "Until the direct connection is available, export the IFTA / mileage-by-vehicle report and the idle or fuel-efficiency " +
+  "Without a direct connection, export the IFTA / mileage-by-vehicle report and the idle or fuel-efficiency " +
   "report by day and vehicle as CSV.";
 const ACCT_EXPORT =
   "Export the profit and loss detail (transaction list) by class or vehicle for the period as CSV or Excel.";
@@ -231,8 +231,8 @@ export const PROVIDERS: P[] = [
   { key: "truckingoffice", name: "TruckingOffice", category: "tms", methods: F, exportInstructions: TMS_EXPORT, sortOrder: 22 },
   { key: "other_tms", name: "Other dispatch system or spreadsheet", category: "tms", methods: F, exportInstructions: TMS_EXPORT, sortOrder: 99 },
   // ELD / telematics
-  { key: "motive", name: "Motive (KeepTruckin)", category: "eld", methods: F, directStatus: "planned", exportInstructions: ELD_EXPORT, sortOrder: 10 },
-  { key: "samsara", name: "Samsara", category: "eld", methods: F, directStatus: "planned", exportInstructions: ELD_EXPORT, sortOrder: 11 },
+  { key: "motive", name: "Motive (KeepTruckin)", category: "eld", methods: ["direct", ...F], directStatus: "beta", exportInstructions: ELD_EXPORT, sortOrder: 10 },
+  { key: "samsara", name: "Samsara", category: "eld", methods: ["direct", ...F], directStatus: "beta", exportInstructions: ELD_EXPORT, sortOrder: 11 },
   { key: "geotab", name: "Geotab", category: "eld", methods: F, directStatus: "planned", exportInstructions: ELD_EXPORT, sortOrder: 12 },
   { key: "omnitracs", name: "Omnitracs", category: "eld", methods: F, exportInstructions: ELD_EXPORT, sortOrder: 13 },
   { key: "verizon_connect", name: "Verizon Connect", category: "eld", methods: F, exportInstructions: ELD_EXPORT, sortOrder: 14 },
@@ -253,8 +253,8 @@ export const PROVIDERS: P[] = [
   { key: "xero", name: "Xero", category: "accounting", methods: F, exportInstructions: ACCT_EXPORT, sortOrder: 12 },
   { key: "other_accounting", name: "Other accounting system", category: "accounting", methods: F, exportInstructions: ACCT_EXPORT, sortOrder: 99 },
   // Public data (connected automatically)
-  { key: "eia", name: "EIA weekly diesel prices", category: "public", methods: ["direct"], directStatus: "planned", sortOrder: 10 },
-  { key: "fmcsa", name: "FMCSA carrier data", category: "public", methods: ["direct"], directStatus: "planned", sortOrder: 11 },
+  { key: "eia", name: "EIA weekly diesel prices", category: "public", methods: ["direct"], directStatus: "available", sortOrder: 10 },
+  { key: "fmcsa", name: "FMCSA carrier data", category: "public", methods: ["direct"], directStatus: "available", sortOrder: 11 },
 ];
 
 export async function seedReferenceData(db: PgDatabase<any>) {

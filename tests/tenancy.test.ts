@@ -47,6 +47,7 @@ beforeAll(async () => {
     await tx.insert(s.invoices).values({ orgId: A, amountCents: 1 });
     const [integ] = await tx.insert(s.integrations).values({ orgId: A, providerKey: "motive", method: "file" }).returning();
     await tx.insert(s.integrationRequests).values({ orgId: A, systemName: "X", category: "tms" });
+    await tx.insert(s.integrationRuns).values({ orgId: A, integrationId: integ!.id, trigger: "manual" });
     const [batch] = await tx.insert(s.importBatches).values({ orgId: A, sourceName: "x", entity: "loads", integrationId: integ!.id }).returning();
     await tx.insert(s.rawRecords).values({ orgId: A, batchId: batch!.id, entity: "loads", rowNumber: 1, payload: {}, hash: "h" });
     await tx.insert(s.columnMappings).values({ orgId: A, sourceName: "x", entity: "loads", mapping: {} });

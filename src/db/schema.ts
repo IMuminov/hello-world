@@ -521,8 +521,29 @@ export const integrations = pgTable("integrations", {
   cursor: jsonb("cursor").$type<Record<string, unknown>>(),
   setupBy: text("setup_by").notNull().default("customer"), // customer | operator
   createdBy: text("created_by"),
+  /** Secret part of the inbound email address for scheduled file drops (method file_drop). */
+  inboundToken: text("inbound_token").unique(),
   createdAt: createdAt(),
 });
+
+/** One sync or file-drop delivery of an integration: when it ran, what it wrote, and why it failed. */
+export const integrationRuns = pgTable(
+  "integration_runs",
+  {
+    id: id(),
+    orgId: orgId(),
+    integrationId: uuid("integration_id").notNull().references(() => integrations.id, { onDelete: "cascade" }),
+    trigger: text("trigger").notNull(), // schedule | manual | setup | inbound
+    status: text("status").notNull().default("running"), // running | ok | partial | error
+    rangeFrom: date("range_from"),
+    rangeTo: date("range_to"),
+    stats: jsonb("stats").$type<Record<string, unknown>>(),
+    error: text("error"),
+    startedAt: ts("started_at").notNull().defaultNow(),
+    finishedAt: ts("finished_at"),
+  },
+  (t) => [index("integration_runs_int_idx").on(t.integrationId, t.startedAt)],
+);
 
 export const integrationRequests = pgTable("integration_requests", {
   id: id(),
