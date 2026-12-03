@@ -1,0 +1,55 @@
+-- Row-level security and grants (PLAN.md section 12). Idempotent; run after every migration by src/db/migrate.ts.
+--
+-- Every request that touches tenant data runs inside withOrg(), which sets:
+--   app.org_id   the organisation being viewed
+--   app.user_id  the signed-in user (used to list a user's own organisations)
+-- Policies compare against these settings, so a bug in application filtering cannot leak another tenant's rows.
+
+-- 1. Grants. The app role reads and writes tenant tables; reference tables are read-only.
+GRANT USAGE ON SCHEMA public TO deepcluster_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO deepcluster_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO deepcluster_app;
+REVOKE INSERT, UPDATE, DELETE ON markets, diesel_prices, providers, fmcsa_carriers FROM deepcluster_app;
+-- Auth tables are only used through the owner connection by the auth library.
+REVOKE ALL ON "user", "session", "account", "verification" FROM deepcluster_app;
+GRANT SELECT (id, name, email, is_operator) ON "user" TO deepcluster_app;
+
+-- 2. Tenant isolation on every table with an org_id column.
+DO $$
+DECLARE t record;
+BEGIN
+  FOR t IN
+    SELECT c.table_name FROM information_schema.columns c
+    JOIN information_schema.tables tb ON tb.table_name = c.table_name AND tb.table_schema = c.table_schema
+    WHERE c.table_schema = 'public' AND c.column_name = 'org_id' AND tb.table_type = 'BASE TABLE'
+      AND c.table_name NOT IN ('memberships')
+  LOOP
+    EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t.table_name);
+    EXECUTE format('DROP POLICY IF EXISTS tenant_isolation ON %I', t.table_name);
+    EXECUTE format(
+      'CREATE POLICY tenant_isolation ON %I TO deepcluster_app
+         USING (org_id = nullif(current_setting(''app.org_id'', true), '''')::uuid)
+         WITH CHECK (org_id = nullif(current_setting(''app.org_id'', true), '''')::uuid)',
+      t.table_name);
+  END LOOP;
+END $$;
+
+-- 3. Memberships: visible for the current organisation, and a user can see their own memberships in any organisation.
+ALTER TABLE memberships ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON memberships;
+CREATE POLICY tenant_isolation ON memberships TO deepcluster_app
+  USING (
+    org_id = nullif(current_setting('app.org_id', true), '')::uuid
+    OR user_id = nullif(current_setting('app.user_id', true), '')
+  )
+  WITH CHECK (org_id = nullif(current_setting('app.org_id', true), '')::uuid);
+
+-- 4. Organisations: the current organisation, plus any organisation the user belongs to.
+ALTER TABLE organizations ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS tenant_isolation ON organizations;
+CREATE POLICY tenant_isolation ON organizations TO deepcluster_app
+  USING (
+    id = nullif(current_setting('app.org_id', true), '')::uuid
+    OR id IN (SELECT m.org_id FROM memberships m WHERE m.user_id = nullif(current_setting('app.user_id', true), ''))
+  )
+  WITH CHECK (id = nullif(current_setting('app.org_id', true), '')::uuid);

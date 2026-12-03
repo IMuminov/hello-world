@@ -1,0 +1,6 @@
+node_modules
+.next
+.env
+demo/files
+test-results
+playwright-report
