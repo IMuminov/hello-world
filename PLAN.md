@@ -1,6 +1,6 @@
 # Deep Cluster — Product & Build Plan
 
-**Status:** v1 plan, December 2026. No application code exists yet.
+**Status:** v1.1 plan, December 2026. No application code exists yet.
 **Audience:** the owner (to steer and edit) and the engineer/model that will build the app (to implement from).
 **Rule for the builder:** this document is the source of truth. If something here is ambiguous or turns out to be wrong, change this file in the same pull request as the code, so the plan and the product never drift apart.
 
@@ -22,11 +22,11 @@ The original business plan described a general AI consultancy serving SMEs, reta
 
 | Topic | Original plan (2022) | This plan | Why |
 |---|---|---|---|
-| Industries | SMEs, retail, education, logistics | **Trucking carriers only** | Owner's decision. A design-partner carrier already exists; depth in one vertical beats breadth. |
-| Offer | Six hourly services (data analytics, data science, "full package AI", preliminary assessment, operations automation, security automation) | **One platform** with modules, plus optional analyst services | Hourly consulting does not scale and cannot be "shipped to clients". The services become product features (see mapping below). |
-| Pricing | $68–$139 per hour; $500–$10,000 per automation project | **Subscription by fleet size**, plus onboarding fee and optional analyst hours | Matches how carriers already buy software (section 4.3). |
+| Industries | SMEs, retail, education, logistics | **Trucking carriers only** | Owner's decision. Depth in one vertical beats breadth. |
+| Offer | Six hourly services (data analytics, data science, "full package AI", preliminary assessment, operations automation, security automation) | **One software platform** with modules, sold with support | Hourly consulting does not scale and cannot be "shipped to clients". The services become product features (see mapping below). |
+| Pricing | $68–$139 per hour; $500–$10,000 per automation project | **Subscription by fleet size**, after a free three-month pilot | Matches how carriers already buy software (section 4.3). |
 | Security automation | Generic cybersecurity threat detection | **Freight fraud and counterparty risk** (broker/carrier vetting, double-brokering signals) | Generic cybersecurity is a different business. Freight fraud is the security problem carriers actually have. |
-| Marketing | Facebook, Instagram, Twitter, coupons, flyers, generic AI trade shows | LinkedIn, trucking trade press and shows, referrals from the design partner, ELD/TMS marketplaces | Carrier owners do not buy analytics from flyers or holiday coupons. |
+| Marketing | Facebook, Instagram, Twitter, coupons, flyers, generic AI trade shows | LinkedIn, trucking trade press and shows, customer referrals, ELD/TMS marketplaces | Carrier owners do not buy analytics from flyers or holiday coupons. |
 | Team | 8 people in year 1 (incl. HR manager, admin assistant), 23 by year 5 | Lean: founder + a builder + part-time help until revenue supports more | The product can be built by a very small team; overhead roles come later. |
 | Financials | $1.08M year-1 revenue at 100% gross margin | Rebuild bottom-up from trucks under contract (section 16.4) | The original numbers assumed billable hours and no cost of delivery. |
 | Technology | "AWS, GCP, Kubernetes, Docker" | A simple, boring web stack (section 11) | Kubernetes is unnecessary at this stage. |
@@ -53,7 +53,8 @@ The original business plan described a general AI consultancy serving SMEs, reta
 - US for-hire carrier, truckload (dry van, reefer, flatbed), **20–500 power units**.
 - Has a TMS and an ELD, uses fuel cards, keeps books in QuickBooks or similar.
 - Has no analyst. Reporting is done by the owner, a dispatcher or the bookkeeper in spreadsheets.
-- **Design partner:** a general-freight carrier in Illinois with about 150 drivers and about 5,000 trips a month, which has stated it wants Deep Cluster to act as its data analytics department. Every early product decision should be tested against "would this carrier use it on Monday morning?".
+- **Nationwide from day one.** No region, TMS or ELD is assumed. The product must work for a carrier whatever systems it runs, which is why flexible integration (section 8.3) is a core requirement and not a later add-on.
+- Test every early decision against "would a carrier's owner use this on Monday morning?".
 
 Out of scope for now: freight brokers and 3PLs, shippers, owner-operators with fewer than about 10 trucks, LTL networks, private fleets, last-mile.
 
@@ -65,7 +66,7 @@ Out of scope for now: freight brokers and 3PLs, shippers, owner-operators with f
 | **Operations / dispatch manager** | Which loads and lanes to favour, which trucks are under-used, where drivers are stuck | Lanes, Trucks, Utilization, Detention |
 | **Safety / compliance manager** | HOS violations, risky drivers, CSA exposure | Safety |
 | **Accounting / back office** | Cost per mile, customer profitability, slow payers, fuel spend | Customers, Fuel, Costs |
-| **Deep Cluster analyst** (internal) | Onboard a client, map their files, tune their cost model, write custom findings | Admin, Import, Cost Model |
+| **Deep Cluster operator** (internal: the owner and later support staff) | Set up a client's integrations and mappings on their behalf, tune their cost model, answer support requests | Operator Console, Connections, Imports, Cost Model |
 
 ### 3.3 Positioning
 
@@ -80,7 +81,7 @@ The research in section 4 shows three kinds of incumbents, each seeing only part
 Two consequences for the build:
 
 1. **Never build TMS features** (dispatch board, invoicing, driver settlements, load booking). The moment the product needs data entry by dispatchers, it competes with the TMS and loses.
-2. **A chat box is not the differentiator.** Every telematics vendor has one. The differentiators are the joined data, the dollar-valued findings, and the human analyst behind the product.
+2. **A chat box is not the differentiator.** Every telematics vendor has one. The differentiators are the joined data, the dollar-valued findings, and the fact that it connects to whatever the carrier already runs.
 
 ### 3.4 Product principles
 
@@ -190,14 +191,14 @@ At a margin of 0.4%, a carrier with 150 trucks that recovers even $1,000 per tru
 
 ## 5. Product modules
 
-Modules are listed in build order. "MVP" means required for the first version shown to the design partner.
+Modules are listed in build order. "MVP" means required for the first version put in front of pilot carriers.
 
 ### 5.1 Data Hub (MVP)
 
 Connects and imports data, and shows the customer what state it is in.
 
 - **File import** for loads, fuel transactions, drivers, trucks, expenses (CSV and Excel), with a column-mapping step that is saved per source so the second upload is one click.
-- **Connections** page: status of each integration, last sync, records received, errors.
+- **Connections** page: a catalogue of supported systems by category (dispatch/TMS, ELD, fuel card, accounting), a guided set-up for each, and the status, last sync, records received and errors of every connection. Each connection can be set up by the customer or by Deep Cluster on their behalf (section 8.3).
 - **Data Health Check**: completeness by field, duplicates, impossible values (negative miles, deliveries before pickups, 5,000-mile loads), unmatched records (fuel purchase for an unknown truck), date coverage. Produces a 0–100 score and a list of fixes.
 - Every imported row keeps a link to its source file and row number.
 
@@ -341,7 +342,7 @@ PostgreSQL. Every tenant table has `org_id` and is protected by row-level securi
 
 **Tenancy and access**
 - `organizations` (name, DOT number, MC number, time zone, plan, settings JSON)
-- `users`, `memberships` (user, org, role: owner / admin / member / viewer / analyst)
+- `users`, `memberships` (user, org, role: owner / admin / member / viewer; internal operator access is granted separately, see section 12)
 - `audit_log` (who, what, when, before/after)
 
 **Master data**
@@ -369,7 +370,9 @@ PostgreSQL. Every tenant table has `org_id` and is protected by row-level securi
 - `fmcsa_carriers`, `fmcsa_inspections`, `fmcsa_violations` (subset for customers' and counterparties' DOT numbers)
 
 **Ingestion**
-- `integrations` (org, provider, status, encrypted credentials, last sync, cursor)
+- `providers` (reference: key, name, category, connection methods offered, set-up instructions, status: available / beta / planned)
+- `integrations` (org, provider, connection method, status, encrypted credentials, schedule, last sync, cursor, set up by: customer / operator)
+- `integration_requests` (org, system name, category, votes: demand for systems not yet supported)
 - `import_batches` (org, source, file, mapping used, row counts, status, errors)
 - `raw_records` (batch, entity type, row number, payload JSON, hash) — the untouched original
 - `column_mappings` (org, source name, entity, mapping JSON)
@@ -412,22 +415,45 @@ Sources ──► raw_records ──► validate + map ──► canonical table
 
 Ship ready-made mapping templates for the common TMS exports as real sample files are collected from customers.
 
-### 8.3 Integration order
+### 8.3 Flexible integration
 
-Chosen for value against effort, based on the API research.
+Carriers nationwide use dozens of dispatch systems, ELDs, fuel cards and accounting packages. The product cannot depend on any one of them. The rule: **any carrier can be connected on day one, whatever it runs, either by the customer or by Deep Cluster on the customer's behalf.**
 
-| # | Source | How | Gives |
-|---|---|---|---|
-| 1 | Load exports from any TMS | File import | Revenue, lanes, customers: the core |
-| 2 | Motive, Samsara | Direct OAuth 2.0 apps (both self-serve, webhooks available) | Miles, idle, MPG, HOS, IFTA miles, safety events, and fuel purchases they already ingest from cards |
-| 3 | EIA diesel prices, FMCSA census and QCMobile | Free public APIs (keys required) | Fuel benchmarks, carrier and counterparty data |
-| 4 | QuickBooks Online | OAuth 2.0, Intuit's free Builder tier to start | Actual costs for the P&L and cost model |
-| 5 | Fuel cards | File import first; then EFS data feed and Comdata web services (both need a relationship with the provider) | Purchase detail |
-| 6 | Geotab and the long tail of ELDs | Geotab directly, or an aggregator (Terminal, Catena) once more than about three ELD brands are needed; get pricing quotes | Coverage |
-| 7 | TMS APIs | Alvys first (public API and webhooks); others on customer demand | Removes manual exports |
-| 8 | Paid rate data | DAT, Truckstop or SONAR; all quote-based with redistribution limits | Market context; defer |
+**Four categories, one model.** Every source belongs to a category (dispatch/TMS, ELD/telematics, fuel card, accounting) and feeds the same canonical tables. A customer may connect several sources per category (for example two ELD brands after an acquisition).
 
-Before building any connector, ask the design partner which TMS, ELD, fuel card and accounting system it uses, and put those first regardless of the table above.
+**Connection methods.** Each provider in the catalogue offers one or more of these. The first three are generic, so they cover systems that have no API or that Deep Cluster has not built a connector for yet.
+
+| Method | How it works | Covers |
+|---|---|---|
+| File upload | CSV or Excel through the importer (section 8.2), with saved mappings | Every system that can export a report |
+| Scheduled file drop | The customer's system emails a scheduled report to a private inbound address for that organisation, or drops it on SFTP; the saved mapping is applied automatically | Hands-off daily updates from systems without an API |
+| Spreadsheet link | A Google Sheet or shared Excel file read on a schedule | Carriers that run on spreadsheets |
+| Direct connector | OAuth or API key to the provider's API, with scheduled sync and webhooks where available | Motive, Samsara, Geotab, QuickBooks Online, Alvys and others as built |
+| Aggregator connector | One integration with a telematics aggregator (Terminal or Catena) that reaches hundreds of ELD brands | The ELD long tail; adopt early because nationwide coverage is a requirement (pricing is by quote) |
+| Generic API / webhook | Deep Cluster's own documented endpoint that accepts loads, fuel and other records as JSON | Carriers or TMS vendors with developers; later partner integrations |
+
+**Two ways to set up, same screens.**
+
+1. **Self-serve.** The customer picks the system from the catalogue, follows a short guided flow (sign in to the provider, or upload a sample file and confirm the mapping), and sees a test result before saving.
+2. **Done for you.** The customer clicks "Have Deep Cluster set this up" and either grants time-limited operator access to its organisation or invites the operator as a user. For OAuth providers the customer still clicks the provider's consent screen through a link the operator sends, so Deep Cluster never asks for the customer's passwords. The operator then completes mappings, entity matching and the cost model in the Operator Console. All operator actions are logged and visible to the customer.
+
+**Catalogue-driven.** Providers are data, not code paths in the interface: a `providers` table lists each system, its category, the methods available and plain set-up instructions (for example, "In your TMS, open Reports → Load History → Export CSV"). A system with no direct connector still appears in the catalogue with file-based instructions and a ready-made mapping template, so a customer never hits "not supported". Customers can request a missing system; requests are counted and drive which direct connectors get built next.
+
+**Connector contract.** Every direct or aggregator connector implements the same interface (`connect`, `test`, `sync(since)`, `disconnect`, plus mappers into canonical entities) and declares which entities it supplies. Modules unlock from the entities available, not from the provider name, so adding a provider never touches metrics or interface code.
+
+**Build order** (breadth first, then depth, steered by customer requests):
+
+| # | What | Gives |
+|---|---|---|
+| 1 | File upload with saved mappings and templates for the most common TMS and fuel-card exports | Works for everyone; revenue, lanes, customers, fuel |
+| 2 | Scheduled file drop by email (then SFTP) | Automatic updates without APIs |
+| 3 | Motive and Samsara direct (both self-serve OAuth, with webhooks) | Miles, idle, MPG, HOS, IFTA miles, safety events, and the fuel purchases they already ingest from cards |
+| 4 | EIA diesel prices; FMCSA census and QCMobile (free public APIs, keys required) | Fuel benchmarks, carrier and counterparty data |
+| 5 | QuickBooks Online (OAuth; Intuit's free Builder tier to start) | Actual costs for the P&L and cost model |
+| 6 | Telematics aggregator, or Geotab direct if aggregator pricing is not workable | Most other ELD brands |
+| 7 | Fuel-card feeds (EFS data feed, Comdata web services; both need a relationship with the provider) | Purchase detail without files |
+| 8 | TMS APIs: Alvys first (public API and webhooks), then by request count | Removes manual exports |
+| 9 | Generic API / webhook; paid rate data (DAT, Truckstop, SONAR: quote-based, with redistribution limits) | Partner integrations; market context |
 
 ### 8.4 Metrics layer
 
@@ -487,7 +513,7 @@ Use the Claude API. Check the current API documentation for model IDs, pricing a
 - The server injects `org_id` into every tool call; the model never supplies it.
 - Answers render as text plus a typed result block (table or chart specification) and "open in Explorer" links.
 - If a question cannot be answered with the available metrics, say so and log it. That log is the roadmap for new metrics.
-- A read-only SQL tool restricted to the fact views may be added later for internal analysts only.
+- A read-only SQL tool restricted to the fact views may be added later for internal operators only.
 
 ### 10.3 Other uses
 
@@ -572,10 +598,10 @@ A separate Python service for machine-learning models is **deferred** until a mo
 Carriers will hand over revenue, pay and customer data. A leak between tenants would end the business.
 
 - **Row-level security** on every tenant table, keyed on a per-request setting. Application-level filtering alone is not enough. Automated tests attempt cross-tenant reads on every table and must fail.
-- **Roles:** owner, admin, member, viewer; plus an internal analyst role whose access to a customer's organisation is granted explicitly, time-limited and logged. Driver pay and personal data are visible only to roles that need them.
+- **Roles:** owner, admin, member, viewer; plus internal operator access, which a customer grants explicitly for done-for-you set-up or support, is time-limited, revocable by the customer, and logged. Driver pay and personal data are visible only to roles that need them.
 - Integration credentials encrypted at rest with a key held outside the database; OAuth tokens refreshed by the worker; least-privilege scopes (read-only everywhere).
 - Encryption in transit and at rest; daily backups with a tested restore; separate production and staging environments; no production data on laptops.
-- Audit log of sign-ins, exports, role changes, integration changes and analyst access.
+- Audit log of sign-ins, exports, role changes, integration changes and operator access.
 - Data retention and deletion: a customer can export and delete all its data; define retention for raw files.
 - Driver data is personal data. Collect only what the analytics need; avoid storing licence numbers, SSNs or medical details. Follow state privacy laws (for example CCPA) and have a clear data processing agreement.
 - Plan for **SOC 2** once the first paying customers ask; choosing audited infrastructure providers and keeping the audit log from day one makes this far cheaper later.
@@ -598,7 +624,7 @@ Data          ▸ Connections · Imports · Data Health
 Settings      ▸ Cost Model · Team · Billing · Organisation
 ```
 
-Global controls: date range with comparison, equipment-type and terminal filters, organisation switcher (for analysts), search across trucks, drivers, customers and loads.
+Global controls: date range with comparison, equipment-type and terminal filters, organisation switcher (for operators), search across trucks, drivers, customers and loads.
 
 ### 13.2 Design guidance
 
@@ -617,7 +643,7 @@ Global controls: date range with comparison, equipment-type and terminal filters
 2. Explore the demo fleet immediately.
 3. Upload a load export → mapping → Data Health Check → first Profitability view and first findings within minutes.
 4. Confirm the cost model defaults.
-5. Connect ELD, then accounting and fuel; each connection unlocks modules.
+5. Connect ELD, then accounting and fuel; each connection unlocks modules. At any step the customer can choose "Have Deep Cluster set this up" instead (section 8.3).
 6. First Weekly Briefing the following Monday.
 
 ---
@@ -626,7 +652,7 @@ Global controls: date range with comparison, equipment-type and terminal filters
 
 A synthetic but realistic carrier, generated by a seeded script so results are reproducible. It serves as sales demo, development fixture, test baseline and AI evaluation ground truth.
 
-- **Shape:** modelled on the design partner. About 150 trucks, 165 drivers, 5,000 loads a month, 18 months of history, dry van with some reefer, based near Chicago, running mostly Midwest, Southeast and Texas lanes, with about 60 customers (mix of brokers and direct shippers).
+- **Shape:** a typical mid-size truckload carrier. About 150 trucks, 165 drivers, 5,000 loads a month, 18 months of history, dry van with some reefer, based near Chicago, running mostly Midwest, Southeast and Texas lanes, with about 60 customers (mix of brokers and direct shippers).
 - **Realism:** seasonal volume and rates, weekly diesel price movement, lane-dependent rates, weekend effects, driver turnover, trucks of different ages and MPG, plausible HOS patterns, fuel purchases along routes.
 - **Planted stories** the product must find, each with a known answer:
   1. A high-volume lane that loses money once the empty return is counted.
@@ -671,14 +697,14 @@ Detector framework, first detectors that can run on load and fuel-file data, ins
 Tools over the metrics layer, chat interface with tables and charts, conversation history, unanswerable-question logging, evaluation set in CI, usage limits.
 **Done when:** the evaluation set passes at an agreed accuracy (target at least 90% exact-match on numeric answers) and a cross-tenant prompt-injection test fails safely.
 
-**→ First design-partner pilot here, on real data via file imports.** Collect real export files, fix what breaks, and re-prioritise the rest of this roadmap from what the carrier actually uses.
+**→ First free pilots start here, on real data via file imports.** Aim for three to five carriers of different sizes, regions and systems. Collect their real export files, fix what breaks, and re-prioritise the rest of this roadmap from what they actually use.
 
 ### M6 — Live integrations and operations modules
-Integration framework; the design partner's ELD first, then the other of Motive/Samsara; EIA and FMCSA; then QuickBooks Online. Fleet Utilization, Fuel and Idle, Detention modules and their detectors.
-**Done when:** data syncs daily without manual work and planted stories 4, 5, 6 and 7 are found on the demo data.
+Connector contract, provider catalogue, Connections set-up flows (self-serve and done-for-you), Operator Console, scheduled file drop; Motive and Samsara; EIA and FMCSA; then QuickBooks Online and the telematics aggregator. Fleet Utilization, Fuel and Idle, Detention modules and their detectors.
+**Done when:** a carrier can be connected either by itself or by an operator on its behalf with no database access, data syncs daily without manual work, and planted stories 4, 5, 6 and 7 are found on the demo data.
 
 ### M7 — Ready to sell
-Stripe billing and plans, self-serve onboarding, marketing site with a live demo, admin console for analysts, audit log views, data export and deletion, monitoring and alerts, backups with tested restore, terms, privacy policy and data processing agreement, help documentation.
+Stripe billing and plans, self-serve onboarding, marketing site with a live demo, pilot-to-paid conversion flow, in-app support, audit log views, data export and deletion, monitoring and alerts, backups with tested restore, terms, privacy policy and data processing agreement, help documentation.
 **Done when:** a new carrier can go from the website to a first briefing without Deep Cluster staff touching the database.
 
 ### Later (order to be decided from customer demand)
@@ -694,37 +720,37 @@ Driver scorecards and retention, safety and compliance, maintenance, counterpart
 |---|---|---|---|
 | Starter | 20–50 trucks | about $499 | Data Hub, Overview, Profitability, Lanes, Weekly Briefing |
 | Growth | 51–150 trucks | about $1,499 | Starter + Copilot, integrations, operations modules |
-| Scale | 151–300 trucks | about $2,999 | Growth + analyst review each month, priority support |
-| Enterprise | 300+ trucks | Quote | Custom integrations, SSO, dedicated analyst |
+| Scale | 151–300 trucks | about $2,999 | Growth + priority support |
+| Enterprise | 300+ trucks | Quote | Custom integrations, SSO, named support contact |
 
 - Unlimited users on every plan. Annual prepay discount.
-- **Onboarding fee** of about $1,500–$5,000 covering data mapping, cost model set-up and a findings workshop.
-- **Analyst hours** as an add-on for custom analysis, in the range the original plan set for data science and full-package work ($109–$139 per hour), or as a monthly retainer.
-- The design partner gets a discounted or free pilot in exchange for data access, weekly feedback, a case study and referrals.
+- **Free pilot for the first three months** on every plan, with full features. The pilot converts to the paid plan for the carrier's fleet size unless cancelled; ask pilot customers for feedback and, where they agree, a published result.
+- **Software only, with support.** No consulting or analyst hours are sold. Support (help with set-up, integrations, mappings and questions about the numbers) is included in the subscription, and done-for-you integration set-up is part of onboarding at no extra charge. Because set-up time is unpaid, the catalogue, templates and Operator Console must make connecting a typical carrier a matter of an hour or two.
 
 ### 16.2 Go-to-market
 
-1. **Design partner to case study.** Turn the first real findings into a one-page result with dollar figures.
+1. **Free pilots to case studies.** Turn the first real findings from pilot carriers into one-page results with dollar figures.
 2. **Free Data Health Check / "profit leak report"** as the lead offer: a prospect uploads a load export and gets a short findings report. This is the old "preliminary assessment", automated.
-3. **Referrals and community.** Carrier owners buy from people they know. Many small and mid-size carriers in the Chicago area and nationwide are run by Central Asian and Eastern European founders; the owner's language and network are a real distribution advantage.
-4. **Marketplaces.** List on the Motive and Samsara app marketplaces once the integrations are solid.
-5. **Content.** LinkedIn and trucking trade press with concrete analyses (anonymised) rather than generic AI commentary.
-6. **Events.** Regional and national trucking shows (for example the Mid-America Trucking Show, TCA and state trucking association meetings) instead of general AI expos.
-7. **Partners.** Trucking accountants, factoring companies, insurance agents and TMS consultants who already advise the same customers.
+3. **Nationwide, online-first sales.** Demo, sign-up, set-up and support all work remotely, so no region is favoured. Use the FMCSA census file to build a national prospect list by fleet size.
+4. **Referrals and community.** Carrier owners buy from people they know. Many small and mid-size carriers across the country are run by Central Asian and Eastern European founders; the owner's language and network are a real distribution advantage.
+5. **Marketplaces.** List on the Motive and Samsara app marketplaces once the integrations are solid.
+6. **Content.** LinkedIn and trucking trade press with concrete analyses (anonymised) rather than generic AI commentary.
+7. **Events.** Regional and national trucking shows (for example the Mid-America Trucking Show, TCA and state trucking association meetings) instead of general AI expos.
+8. **Partners.** Trucking accountants, factoring companies, insurance agents and TMS consultants who already advise the same customers.
 
 ### 16.3 Team (lean)
 
 | Stage | People |
 |---|---|
 | Build and pilot | Founder (product, data, customer) + AI-assisted engineering; contract designer and a part-time bookkeeper as needed |
-| First 5–10 customers | Add one full-stack engineer and one analyst / customer-success person with trucking operations experience |
+| First 5–10 customers | Add one full-stack engineer and one support / onboarding person with trucking operations experience |
 | 25+ customers | Add sales, a data engineer for integrations, support |
 
 Hire for trucking domain knowledge early. It is harder to find than engineering skill and is what customers will trust.
 
 ### 16.4 Financial model (to be rebuilt)
 
-Replace the hours-based forecast with a simple bottom-up model: customers by plan × price, plus onboarding fees and analyst hours, minus hosting, AI usage, integration or aggregator fees, payment fees and people. Track from the first customer: monthly recurring revenue, trucks under contract, gross margin, churn, time from sign-up to first insight, and dollar savings identified and realised per customer. Gross margin should be planned in the normal software range of roughly 70–85%, not 100%, because analyst time, AI usage and data fees are real costs of delivery.
+Replace the hours-based forecast with a simple bottom-up model: customers by plan × price (after the three free months), minus hosting, AI usage, integration or aggregator fees, payment fees and people. Track from the first customer: monthly recurring revenue, trucks under contract, gross margin, churn, time from sign-up to first insight, and dollar savings identified and realised per customer. Gross margin should be planned in the normal software range of roughly 70–85%, not 100%, because support and set-up time, AI usage and data fees are real costs of delivery.
 
 ---
 
@@ -734,26 +760,35 @@ Replace the hours-based forecast with a simple bottom-up model: customers by pla
 
 | Risk | Mitigation |
 |---|---|
-| Carrier data is too messy to produce trustworthy numbers | Data Health Check, visible estimated-versus-actual labels, analyst-assisted onboarding, never hide gaps |
-| TMS vendors add the same analytics | Stay TMS-agnostic, join more sources than any one vendor will, add benchmarks and the human analyst |
+| Carrier data is too messy to produce trustworthy numbers | Data Health Check, visible estimated-versus-actual labels, done-for-you set-up, never hide gaps |
+| TMS vendors add the same analytics | Stay TMS-agnostic, join more sources than any one vendor will, connect to anything, add cross-client benchmarks |
 | Carriers will not pay for "analytics" | Sell found dollars, not dashboards. Lead with detention, fuel and lane findings that pay for the subscription |
 | Integration long tail consumes the roadmap | File import always works; use an aggregator beyond the top providers |
 | Wrong AI answers destroy trust | Metrics-layer tools only, number validation, evaluation set, links to source data |
-| Tenant data leak | Row-level security, automated cross-tenant tests, analyst access controls, audit log |
-| Dependence on a single design partner | Recruit two or three more pilot carriers of different sizes and TMSs before finalising the data model |
+| Tenant data leak | Row-level security, automated cross-tenant tests, operator access controls, audit log |
+| Free pilots and free set-up cost time without revenue | Cap concurrent pilots, make set-up fast, require a named contact and a data upload in week one, review conversion monthly |
+| Data model fits only the first few carriers | Run pilots with carriers of different sizes, regions and systems before freezing the model |
 | Weak freight market reduces software budgets | Position as cost reduction with a short payback; keep entry price low |
 | Driver-monitoring concerns | Peer-fair comparisons, coaching framing, minimal personal data, no automated employment decisions |
 
-### 17.2 Decisions needed from the owner
+### 17.2 Decisions
 
-1. **Design partner's systems:** which TMS, ELD, fuel card and accounting software? This sets the integration order.
-2. **Pilot terms:** free or discounted, how long, and is a public case study allowed?
-3. **Product name and domain:** keep "Deep Cluster" for the product, or use a trucking-specific product name under the company?
-4. **Hosting preference:** simplest managed platform to start (recommended) or AWS from day one?
-5. **Service depth:** pure software, or software plus a monthly analyst review as the standard offer? (This plan assumes the second.)
-6. **First market:** Illinois and Midwest carriers through the design partner's network first (recommended), instead of the Bay Area focus in the original plan.
-7. **Languages:** English only at launch, or Russian/Spanish interface early?
-8. **Budget ceiling** for paid data (rate data, ELD aggregator) in the first year.
+**Made**
+
+- Trucking and logistics only.
+- Software only, with support included. No consulting hours.
+- Free pilot for the first three months.
+- All carriers nationwide; no regional focus.
+- Integrations must be flexible: any dispatch system, ELD, fuel card or accounting package, set up by the customer or by Deep Cluster on their behalf.
+
+**Still open**
+
+1. **Product name and domain:** keep "Deep Cluster" for the product, or use a trucking-specific product name under the company?
+2. **Hosting:** simplest managed platform to start (recommended) or AWS from day one?
+3. **Fleet-size range:** this plan targets 20–500 trucks. Should there be a low-priced tier for fleets under 20 trucks, which are about 97% of carriers but have less data and less budget?
+4. **Languages:** English only at launch, or Russian/Spanish interface early?
+5. **Budget ceiling** for paid data (ELD aggregator, rate data) in the first year.
+6. **Pilot limits:** how many free pilots to run at once.
 
 ---
 
